@@ -104,6 +104,14 @@ const THEMES: GameTheme[] = ["fantasy_bg"];
         </div>
       </ui-panel>
 
+      <ui-panel [variant]="'primary'" title="Privacy e account">
+        <div class="settings-links">
+          <a href="https://pd-game-rdn.web.app/privacy.html" target="_blank" rel="noopener noreferrer">Informativa sulla privacy</a>
+          <a href="https://pd-game-rdn.web.app/delete-account.html" target="_blank" rel="noopener noreferrer">Richiedi la cancellazione dell'account e dei dati</a>
+          <a href="mailto:passionanddreams.games@gmail.com?subject=GEARITHM%20-%20Supporto">Contatta il supporto</a>
+        </div>
+      </ui-panel>
+
       <ui-panel [variant]="'primary'" [title]="t('socialNetworks')" >
         <div class="settings-social">
           <ui-button-sprite [frame]="{name: 'social-fb', effect: 'none'}"></ui-button-sprite>

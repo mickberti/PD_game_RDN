@@ -1,0 +1,24 @@
+# GEARITHM — cancellazione account su richiesta
+
+**Stato: procedura preparata, non provata su account test.** Titolare: Michele Berti. Contatto privacy e richieste di cancellazione: `passionanddreams.games@gmail.com`, confermato dal proprietario. Termine comunicato: entro 30 giorni dalla verifica dell'identità. Non eseguire questa procedura per semplici richieste di reset progressi.
+
+**Aggiornamento del 15 dicembre 2026:** il proprietario conferma che la procedura di cancellazione avviene correttamente. La conferma è riferita, non osservata dall'agente; non sono stati comunicati account di prova, dispositivo, passaggi eseguiti o esiti separati per Auth, documenti Firestore figli, cache locale e nuovo accesso. Conservare il test di accettazione seguente come riferimento per una verifica ripetibile sulla candidata di rilascio.
+
+1. Ricevere la richiesta all'indirizzo pubblico, registrare data e stato senza annotare password/token. Rispondere all'indirizzo Google associato all'account Firebase; non fidarsi del solo UID o dell'email dichiarati nel messaggio. Se l'identità è dubbia, chiedere una verifica aggiuntiva proporzionata. Non chiedere password Google.
+2. Nella Firebase Console del progetto `pd-game-rdn`, database Firestore **(default)** e Authentication, individuare lo stesso UID verificato. Prima di cancellare, inventariare **tutti** i documenti e le sottocollezioni sotto `users/{uid}`; il codice attuale usa `users/{uid}/private/progress`, `users/{uid}/private/progress/purchases` e può leggere `users/{uid}/purchases`. Controllare anche eventuali altri dati riferiti al medesimo UID, inclusi documenti legacy o log amministrativi. Limitare l'accesso all'inventario ai soli operatori autorizzati.
+3. Bloccare eventuali sessioni attive dell'utente per evitare nuove scritture durante la cancellazione. Cancellare ricorsivamente i dati Firestore associati al UID tramite strumenti amministrativi affidabili; **eliminare il documento padre non elimina automaticamente le sottocollezioni**. Non utilizzare la route editor amministrativa del gioco come prova di cancellazione ricorsiva. Cancellare poi l'utente Firebase Authentication. Nessuna di queste operazioni è implementata nel client.
+4. Verificare che Authentication non contenga più l'UID e che il percorso `users/{uid}` e le sue sottocollezioni siano vuoti. Verificare eventuali dati riferiti al UID fuori dal percorso utente. Annotare esito, data e operatore senza conservare più dati personali del necessario. Inviare conferma al richiedente. Se un passaggio fallisce, non inviare conferma di completamento: riprendere il lavoro e aggiornare il richiedente.
+5. Le copie locali dei progressi sono sul dispositivo dell'utente (`progressSnapshot:{uid}` e salvataggi di partita in `localStorage`); la cancellazione remota non le rimuove da un dispositivo offline. Comunicare di cancellare i dati dell'app o disinstallarla. Verificare la politica di backup Android (`allowBackup=true`) e i tempi di eventuali copie tecniche dei fornitori prima di dichiarare la rimozione completa da ogni supporto.
+
+## Test di accettazione prima della pubblicazione
+
+**Evidenza parziale del 5 novembre 2026:** il proprietario conferma che entrambi i link si aprono dalla build Android. Il test non è stato osservato direttamente dall'agente; dispositivo, versione della build e prova del link email non sono stati comunicati. Le pagine pubbliche rispondono HTTP 200 senza login.
+
+- Usare un account di prova creato appositamente, con profilo, progressi e almeno un acquisto virtuale. Eseguire richiesta via email, verifica identità, inventario, cancellazione e controllo dei documenti figli. Non usare account reali per questa prova.
+- Controllare che la pagina esterna funzioni senza login e che il link in **Impostazioni → Privacy e account** sia apribile da una build Android installata. Provare anche il link email da dispositivo.
+- Controllare che un accesso Google successivo crei un profilo nuovo senza progressi precedenti; cancellare la cache dell'app prima della prova per non confondere dati locali e remoti.
+- Confermare nella Play Console il link di cancellazione e le risposte Data Safety solo dopo il test. Le pagine statiche preparate nel repository non costituiscono da sole un flusso operativo verificato.
+
+## Limiti attuali
+
+La procedura richiede accesso amministrativo alla Firebase Console ed esecuzione manuale. Non esiste un server applicativo di cancellazione né una Cloud Function dedicata. Le regole Firestore consentono la lettura/scrittura owner del progresso ma non autorizzano la cancellazione client del profilo; modificare queste regole per aggirare il processo sarebbe una regressione di sicurezza. Nessuna cancellazione o modifica di dati live è stata eseguita durante la preparazione di questo documento.

@@ -32,6 +32,7 @@ import { AvailabilityWindow, GameEvent } from "../../models/remote/event.model";
 import { EMPTY_GAME_CATALOG, GameCatalog } from "../../models/game-catalog.model";
 import { DirectRouteAccessService } from "../app/navigation/direct-route-access.service";
 import { ProgressStoreService } from "./progress-store.service";
+import { ProgressService } from "../data/remote/progress.service";
 import { calculatePlayerStarProgression } from "../progression/player-star-progression.service";
 import { DailyLoginAwardService } from "../progression/daily-login-award.service";
 import { environment } from '../../../../environments/environment';
@@ -79,6 +80,7 @@ export class GameStateService {
   private readonly playerService = inject(PlayerService);
   private readonly eventService = inject(EventService);
   private readonly progressStore = inject(ProgressStoreService);
+  private readonly progressService = inject(ProgressService);
   private readonly shopService = inject(ShopService);
   private readonly itemService = inject(ItemService);
   private readonly directRouteAccess = inject(DirectRouteAccessService);
@@ -123,6 +125,8 @@ export class GameStateService {
   readonly error = computed(() => this.state().error);
   readonly lastRefreshAt = computed(() => this.state().lastRefreshAt);
   readonly progress = this.progressStore.progress;
+  readonly hasPendingProgressSync = this.progressStore.hasPendingRemoteChanges;
+  readonly hasProgressSyncConflict = this.progressStore.hasSyncConflict;
   /** Player rank is derived live from the best stars stored by every game mode. */
   readonly playerStarProgression = computed(() => calculatePlayerStarProgression(this.progress().gameModeLevelStars));
   readonly playerLevel = computed(() => this.playerStarProgression().level);
@@ -380,6 +384,37 @@ export class GameStateService {
     await this.progressStore.persistProgressNow();
   }
 
+  async useCloudProgressAfterConflict(expectedRemote: GameProgress, expectedExists: boolean): Promise<void> {
+    const uid = this.user()?.uid;
+    if (!uid || !this.isRemoteMode() || !this.progressStore.hasSyncConflict()) {
+      throw new Error('PROGRESS_CONFLICT_RECOVERY_UNAVAILABLE');
+    }
+
+    const preview = await this.progressService.loadUserProgressPreview(uid);
+    if (preview.exists !== expectedExists
+      || this.progressService.progressSignature(preview.progress) !== this.progressService.progressSignature(expectedRemote)
+      || preview.progress.lastUpdatedAt !== expectedRemote.lastUpdatedAt) {
+      throw new Error('PROGRESS_SYNC_CONFLICT');
+    }
+    this.progressStore.useRemoteProgressAfterConflict(uid, preview.progress);
+    this.updateState({
+      progress: preview.progress,
+      error: null,
+    });
+  }
+
+  async useLocalProgressAfterConflict(expectedRemote: GameProgress, expectedExists: boolean): Promise<void> {
+    const uid = this.user()?.uid;
+    if (!uid || !this.isRemoteMode() || !this.progressStore.hasSyncConflict()) {
+      throw new Error('PROGRESS_CONFLICT_RECOVERY_UNAVAILABLE');
+    }
+
+    await this.progressStore.useLocalProgressAfterConflict(uid, expectedRemote, expectedExists);
+    if (this.user()?.uid === uid) {
+      this.updateState({ progress: this.progressStore.getProgressSnapshot(), error: null });
+    }
+  }
+
   setProgress(progress: GameProgress): void {
     this.updateProgress(progress);
   }
@@ -496,7 +531,10 @@ export class GameStateService {
       ),
     ]);
 
-    const { progress, regenerated, deferred } = this.ensurePlayerShop(loadedProgress, catalog);
+    const reconciledProgress = this.isRemoteMode()
+      ? this.progressStore.reconcileLoadedProgress(loadedProgress, !failures.includes('progress'))
+      : loadedProgress;
+    const { progress, regenerated, deferred } = this.ensurePlayerShop(reconciledProgress, catalog);
     const shop = this.flattenPlayerShop(progress.shop);
 
     if (deferred) {
@@ -505,7 +543,8 @@ export class GameStateService {
       );
     }
 
-    if (regenerated && !deferred && this.isRemoteMode() && uid) {
+    if (regenerated && !deferred && this.isRemoteMode() && uid && !this.progressStore.hasSyncConflict()) {
+      this.progressStore.setProgress(progress, { persistMode: "none" });
       await this.progressStore.persistProgressIfRemote(progress, { awaitSave: true });
     }
 
@@ -770,7 +809,7 @@ export class GameStateService {
   reset() {
     this.logger.logInfo("[GameState] reset");
     this.applyNewAccountDefaults();
-    this.progressStore.clearProgress({ removeLocalSnapshot: true });
+    this.progressStore.clearProgress({ removeLocalSnapshot: !this.progressStore.hasPendingRemoteChanges() });
     this.progressStore.setRemotePersistenceContext({
       enabled: false,
       uid: null,

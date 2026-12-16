@@ -1,0 +1,10 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101827; color: #f5f1e8; }
+body { margin: 0; line-height: 1.6; }
+main { max-width: 50rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1, h2 { line-height: 1.25; }
+h1 { color: #f4d78a; }
+a { color: #9bdcff; }
+a:focus-visible { outline: 3px solid #f4d78a; outline-offset: 3px; }
+nav { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1.5rem 0; }
+li { margin-bottom: .4rem; }
+.note { border-left: 3px solid #f4d78a; padding-left: 1rem; }

@@ -8,6 +8,8 @@ import { AppNavigationService } from "../../core/services/app/navigation/app-nav
 import { UIFloatingPanelComponent } from "../../shared/basic/ui-floating-panel.component";
 import { FloatingNavigationService } from "../../core/services/app/navigation/floating-navigation.service";
 import { GameStateService } from "../../core/services/state/game-state.service";
+import { ProgressService } from "../../core/services/data/remote/progress.service";
+import { GameProgress } from "../../core/models/remote/progress.models";
 import { ModeItem, PriceItem } from "../../core/models/game.models";
 import { GameEvent } from "../../core/models/remote/event.model";
 import { ModeBoxComponent } from "../../shared/components/box/ui-mode-box.component";
@@ -46,6 +48,49 @@ interface LevelPickerItem {
 
     <ion-content>
       <div class="screen hub-screen">
+        @if (state.hasProgressSyncConflict()) {
+          <div class="hub-connection-message" role="alert">
+            <p>Progressi diversi su un altro dispositivo. Scegli quali dati conservare prima di continuare.</p>
+            <button type="button" class="hub-recovery-button" (click)="openRecoveryConfirmation()">Confronta progressi</button>
+          </div>
+        } @else if (connectionMessage()) {
+          <p class="hub-connection-message" role="alert">{{ connectionMessage() }}</p>
+        } @else if (state.hasPendingProgressSync()) {
+          <p class="hub-connection-message" role="status">Progressi sul dispositivo in attesa di sincronizzazione.</p>
+        }
+        @if (showRecoveryConfirmation()) {
+          <div class="level-picker-backdrop" role="presentation">
+            <section class="level-picker" role="dialog" aria-modal="true" aria-label="Risolvi conflitto progressi">
+              <h2>Scegli i progressi da conservare</h2>
+              <p>Su questo dispositivo: {{ formatProgressDate(state.progress().lastUpdatedAt) }}</p>
+              @if (cloudProgressPreview(); as preview) {
+                <p>Nel cloud: {{ preview.exists ? formatProgressDate(preview.progress.lastUpdatedAt) : 'nessun salvataggio' }}</p>
+                <p>I dati non scelti saranno sostituiti.</p>
+              } @else if (recoveringConflict()) {
+                <p>Caricamento del salvataggio cloud...</p>
+              }
+              @if (recoveryChoice() === 'local') {
+                <p>Confermi la sostituzione dei progressi cloud con quelli di questo dispositivo?</p>
+              } @else if (recoveryChoice() === 'cloud') {
+                <p>Confermi la sostituzione dei progressi di questo dispositivo con quelli cloud?</p>
+              }
+              @if (recoveryError()) { <p role="alert">{{ recoveryError() }}</p> }
+              <div class="hub-recovery-actions">
+                <button type="button" [disabled]="recoveringConflict()" (click)="closeRecoveryConfirmation()">Annulla</button>
+                @if (!cloudProgressPreview()) {
+                  <button type="button" [disabled]="recoveringConflict()" (click)="refreshCloudProgressPreview()">Riprova lettura cloud</button>
+                }
+                @if (recoveryChoice()) {
+                  <button type="button" [disabled]="recoveringConflict()" (click)="recoveryChoice.set(null)">Indietro</button>
+                  <button type="button" [disabled]="recoveringConflict() || !cloudProgressPreview()" (click)="confirmRecoveryChoice()">Conferma</button>
+                } @else {
+                  <button type="button" [disabled]="recoveringConflict() || !cloudProgressPreview()" (click)="recoveryChoice.set('cloud')">Mantieni dati cloud</button>
+                  <button type="button" [disabled]="recoveringConflict() || !cloudProgressPreview()" (click)="recoveryChoice.set('local')">Mantieni dati locali</button>
+                }
+              </div>
+            </section>
+          </div>
+        }
         <section class="screen-list hub-list">
           @for (entry of hubItems(); track trackHubItem(entry)) {
             @if (entry.type === "mode") {
@@ -156,6 +201,10 @@ interface LevelPickerItem {
   `,
   styles: [`
     .hub-list { display: grid; gap: 18px; padding-bottom: 96px; }
+    .hub-connection-message { margin: 12px 0; padding: 12px; border: 1px solid #e0b959; border-radius: 10px; color: #ffe8a0; background: #292015; }
+    .hub-connection-message p { margin: 0 0 10px; }
+    .hub-recovery-button, .hub-recovery-actions button { min-height: 40px; padding: 8px 14px; border: 1px solid #e0b959; border-radius: 8px; color: #ffe8a0; background: #47321a; }
+    .hub-recovery-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
     .level-picker-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(3, 5, 10, .76); }
     .level-picker { width: min(560px, 100%); max-height: min(680px, calc(100dvh - 40px)); overflow: auto; border: 2px solid #b98c38; border-radius: 22px; padding: 20px; color: #f7e9c7; background: linear-gradient(145deg, #292015, #0d1219); box-shadow: 0 20px 65px rgba(0, 0, 0, .65); }
     .level-picker__header { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
@@ -199,6 +248,7 @@ export class HubPage {
   readonly nav = inject(AppNavigationService);
   readonly floating = inject(FloatingNavigationService);
   readonly state = inject(GameStateService);
+  private readonly progressService = inject(ProgressService);
   private readonly eventActivation = inject(EventActivationService);
   private readonly gameplaySession = inject(GameplaySessionService);
 
@@ -212,6 +262,13 @@ export class HubPage {
   readonly freeThemes = [1, 2, 3] as const;
   readonly freeTheme = signal<1 | 2 | 3>(3);
   readonly freeEffectSelections = signal<FreeEffectSelections>({ gem: false, link: false, area: false });
+  readonly connectionMessage = signal<string | null>(null);
+  readonly showRecoveryConfirmation = signal(false);
+  readonly recoveringConflict = signal(false);
+  readonly recoveryError = signal<string | null>(null);
+  readonly cloudProgressPreview = signal<{ progress: GameProgress; exists: boolean } | null>(null);
+  readonly recoveryChoice = signal<'cloud' | 'local' | null>(null);
+  private checkingConnection = false;
   constructor() { this.audio.playMusic("menu.main"); }
   /** Re-applies menu audio when Ionic restores this cached page after a game. */
   ionViewDidEnter(): void { this.audio.playMusic("menu.main"); }
@@ -236,7 +293,8 @@ export class HubPage {
     this.launchLevel(mode, Math.min(RDN_MAX_LEVEL, completedLevel + 1));
   }
 
-  startFree(mode: ModeItem): void {
+  async startFree(mode: ModeItem): Promise<void> {
+    if (!await this.canStartOnline()) return;
     const selections = this.freeEffectSelections();
     const session = this.gameplaySession.startSession(mode, 1, mode.mastery ?? 1, { variant: "free", overrides: { freeDifficulty: this.freeDifficulty(), freeSeed: Math.floor(Math.random() * 0x7fffffff), freeSlotCount: this.freeSlotCount(), freeTheme: this.freeTheme(), freeEffectsEnabled: this.enabledEffectCount() > 0, freeEffectSelections: selections } });
     this.freeMode.set(null); this.nav.go(this.gameplaySession.getRouteForVariant(session.variant));
@@ -284,7 +342,8 @@ export class HubPage {
     return Math.min(RDN_MAX_LEVEL, completedLevel + 1);
   }
 
-  private launchLevel(mode: ModeItem, matchLevel: number): void {
+  private async launchLevel(mode: ModeItem, matchLevel: number): Promise<void> {
+    if (!await this.canStartOnline()) return;
     const session = this.gameplaySession.startSession(mode, matchLevel, mode.mastery ?? 1);
     this.nav.go(this.gameplaySession.getRouteForVariant(session.variant));
   }
@@ -301,6 +360,7 @@ export class HubPage {
 
   readonly activateEvent = async (event: GameEvent | null): Promise<void> => {
     if (!event || this.eventActivation.isActive(event, this.state.progress())) return;
+    if (!await this.canStartOnline()) return;
     const nextProgress = this.eventActivation.activate(event, this.state.progress());
     if (!nextProgress) return;
     this.state.updateProgress(nextProgress);
@@ -308,6 +368,105 @@ export class HubPage {
     await this.state.persistProgressNow().catch(() => undefined);
     this.selectedEvent.set(null);
   };
+
+  private async canStartOnline(): Promise<boolean> {
+    if (this.checkingConnection) return false;
+    if (this.state.hasProgressSyncConflict()) {
+      this.connectionMessage.set('Progressi diversi su un altro dispositivo. La sincronizzazione richiede una verifica prima di continuare.');
+      return false;
+    }
+    const uid = this.state.user()?.uid;
+    if (!uid || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      this.connectionMessage.set('Connessione necessaria per iniziare. Riprova quando sei online.');
+      return false;
+    }
+
+    this.checkingConnection = true;
+    try {
+      await this.progressService.loadUserProgress(uid);
+      if (this.state.hasPendingProgressSync()) {
+        await this.state.persistProgressNow();
+        if (this.state.hasPendingProgressSync()) {
+          this.connectionMessage.set('Sincronizzazione dei progressi ancora in corso. Riprova tra poco.');
+          return false;
+        }
+      }
+      this.connectionMessage.set(null);
+      return true;
+    } catch {
+      this.connectionMessage.set(this.state.hasProgressSyncConflict()
+        ? 'Progressi diversi su un altro dispositivo. La sincronizzazione richiede una verifica prima di continuare.'
+        : 'Connessione a Firebase non disponibile. I progressi locali restano sul dispositivo; riprova più tardi.');
+      return false;
+    } finally {
+      this.checkingConnection = false;
+    }
+  }
+
+  formatProgressDate(value: string): string {
+    const date = new Date(value);
+    return Number.isFinite(date.getTime()) && date.getTime() > 0
+      ? new Intl.DateTimeFormat('it-IT', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+      : 'data non disponibile';
+  }
+
+  async openRecoveryConfirmation(): Promise<void> {
+    this.showRecoveryConfirmation.set(true);
+    this.cloudProgressPreview.set(null);
+    this.recoveryChoice.set(null);
+    await this.refreshCloudProgressPreview();
+  }
+
+  closeRecoveryConfirmation(): void {
+    this.showRecoveryConfirmation.set(false);
+    this.cloudProgressPreview.set(null);
+    this.recoveryChoice.set(null);
+    this.recoveryError.set(null);
+  }
+
+  async refreshCloudProgressPreview(): Promise<void> {
+    if (this.recoveringConflict()) return;
+    this.recoveryError.set(null);
+    this.recoveringConflict.set(true);
+    try {
+      const uid = this.state.user()?.uid;
+      if (!uid) throw new Error('PROGRESS_CONFLICT_RECOVERY_UNAVAILABLE');
+      const preview = await this.progressService.loadUserProgressPreview(uid);
+      if (this.state.user()?.uid !== uid || !this.showRecoveryConfirmation()) return;
+      this.cloudProgressPreview.set(preview);
+    } catch {
+      this.recoveryError.set('Impossibile leggere i progressi cloud. Controlla la connessione e riprova.');
+    } finally {
+      this.recoveringConflict.set(false);
+    }
+  }
+
+  async confirmRecoveryChoice(): Promise<void> {
+    const choice = this.recoveryChoice();
+    const preview = this.cloudProgressPreview();
+    if (this.recoveringConflict() || !choice || !preview) return;
+    this.recoveryError.set(null);
+    this.recoveringConflict.set(true);
+    try {
+      if (choice === 'local') {
+        await this.state.useLocalProgressAfterConflict(preview.progress, preview.exists);
+      } else {
+        await this.state.useCloudProgressAfterConflict(preview.progress, preview.exists);
+      }
+      this.closeRecoveryConfirmation();
+      this.connectionMessage.set(null);
+    } catch (error) {
+      if (error instanceof Error && error.message === 'PROGRESS_SYNC_CONFLICT') {
+        this.cloudProgressPreview.set(null);
+        this.recoveryChoice.set(null);
+        this.recoveryError.set('Il salvataggio cloud è cambiato. Rileggilo prima di scegliere.');
+      } else {
+        this.recoveryError.set('Impossibile risolvere il conflitto. Controlla la connessione e riprova.');
+      }
+    } finally {
+      this.recoveringConflict.set(false);
+    }
+  }
 
   eventPrice(event: GameEvent): PriceItem {
     return this.eventActivation.resolvePrice(event);
