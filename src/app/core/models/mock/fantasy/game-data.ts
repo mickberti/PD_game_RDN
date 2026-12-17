@@ -12,6 +12,7 @@ export const fantasyModes: ModeItem[] = [
 	},
 	{
 		id: "time-attack",
+		disabled: true,
 		title: "Time Attack",
 		description: "Sfida il tempo in questa modalità veloce.",
 		frame: { name: 'game-speed-run', effect: 'none' },
@@ -30,6 +31,7 @@ export const fantasyModes: ModeItem[] = [
 	},
 	{
 		id: "ranked",
+		disabled: true,
 		title: "Classificata",
 		description: "Confronta i migliori risultati della stagione.",
 		frame: { name: 'game-trophy-arena', effect: 'none' },

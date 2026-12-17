@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from "@angular/core";
 import { IonContent, IonFooter, IonHeader, IonToolbar } from "@ionic/angular/standalone";
-import { ThemeService, GameTheme } from "../../core/services/app/theme/theme.service";
+import { audioCosmeticId, ownsCosmetic, selectedAudioPack, selectedVisualSet, VisualSet, visualCosmeticId } from "../../core/models/cosmetics.config";
 import { UIButtonComponent } from "src/app/shared/basic/ui-button.component";
 import { UISettingChestComponent } from "src/app/shared/components/box/ui-setting-box.component";
 import { UIPanelComponent } from "src/app/shared/basic/ui-panel.component";
@@ -18,8 +18,6 @@ import { environment } from "../../../environments/environment";
 import { GameplaySessionService } from "../../core/services/gameplay/gameplay-session.service";
 import { EffectTutorialService } from "../../core/services/gameplay/effect-tutorial.service";
 import { AudioService } from "../../core/audio/audio.service";
-
-const THEMES: GameTheme[] = ["fantasy_bg"];
 
 @Component({
   selector: "app-settings",
@@ -47,15 +45,14 @@ const THEMES: GameTheme[] = ["fantasy_bg"];
         <label style="display:grid;gap:5px;padding:0 12px 13px;color:#f7e9c7">Volume musica: {{ volumePercent(audio.musicVolume()) }}%<input type="range" min="0" max="100" [value]="volumePercent(audio.musicVolume())" (input)="setMusicVolume($any($event.target).value)" /></label>
         <ui-setting-box type="sfx" [title]="t('sfx')" [checked]="!audio.sfxMuted()" (toggled)="toggleSfx()"></ui-setting-box>
         <label style="display:grid;gap:5px;padding:0 12px 13px;color:#f7e9c7">Volume effetti: {{ volumePercent(audio.sfxVolume()) }}%<input type="range" min="0" max="100" [value]="volumePercent(audio.sfxVolume())" (input)="setSfxVolume($any($event.target).value)" /></label>
-        <div style="display:grid;gap:5px;padding:0 12px 13px;color:#f7e9c7">
-          <span>Set audio</span>
-          <div class="settings-menu">
-            <ui-button-sprite [frame]="{name: 'icon-backward', effect: 'none'}" ariaLabel="Set audio precedente" (pressed)="previousAudioPack()"></ui-button-sprite>
-            <div style="display:grid;gap:3px;text-align:center">
-              <span class="s-desc-title">{{ activeAudioPackLabel() }}</span>
-              <small>{{ activeAudioPackDescription() }}</small>
-            </div>
-            <ui-button-sprite [frame]="{name: 'icon-forward', effect: 'none'}" ariaLabel="Set audio successivo" (pressed)="nextAudioPack()"></ui-button-sprite>
+        <div class="cosmetic-settings">
+          <strong>Temi musicali</strong>
+          <div class="cosmetic-settings__options">
+            @for (pack of audio.audioPacks; track pack.id) {
+              <button type="button" class="cosmetic-settings__option" [class.cosmetic-settings__option--selected]="activeAudioPack() === pack.id" [disabled]="!ownsAudioPack(pack.id)" (click)="selectAudioPack(pack.id)">
+                <span>{{ pack.label }}</span><small>{{ ownsAudioPack(pack.id) ? (activeAudioPack() === pack.id ? 'SELEZIONATO' : 'DISPONIBILE') : 'BLOCCATO · SHOP' }}</small>
+              </button>
+            }
           </div>
         </div>
         @if (!production) {
@@ -65,11 +62,14 @@ const THEMES: GameTheme[] = ["fantasy_bg"];
         @if (audioDebugAvailable) { <div class="settings-links"><ui-button variant="complementary" (pressed)="openAudioDebug()">Audio Debug / Sound Test</ui-button></div> }
       </ui-panel>
 
-      <ui-panel [variant]="'primary'" [title]="t('theme')" >
-        <div class="settings-menu">
-          <ui-button-sprite [frame]="{name: 'play', effect: 'none'}" (pressed)="previousTheme()"></ui-button-sprite>
-          <span class="s-desc-title">{{ activeTheme() }}</span>
-          <ui-button-sprite [frame]="{name: 'play', effect: 'none'}" (pressed)="nextTheme()"></ui-button-sprite>
+      <ui-panel [variant]="'primary'" title="Tema grafico del tabellone" >
+        <div class="cosmetic-settings__options">
+          @for (set of visualSets; track set) {
+            <button type="button" class="cosmetic-settings__option cosmetic-settings__option--visual" [class.cosmetic-settings__option--selected]="activeVisualSet() === set" [disabled]="!ownsVisualSet(set)" (click)="selectVisualSet(set)">
+              <img [src]="'assets/game/bg/bg-set' + set + '.png'" alt="" />
+              <span>Set grafico {{ set }}</span><small>{{ ownsVisualSet(set) ? (activeVisualSet() === set ? 'SELEZIONATO' : 'DISPONIBILE') : 'BLOCCATO · SHOP' }}</small>
+            </button>
+          }
         </div>
       </ui-panel>
 
@@ -152,10 +152,19 @@ const THEMES: GameTheme[] = ["fantasy_bg"];
   </ion-toolbar>
   </ion-footer>
   `,
+  styles: [`
+    .cosmetic-settings { display: grid; gap: 8px; padding: 8px 12px 14px; color: #f7e9c7; }
+    .cosmetic-settings__options { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 8px; }
+    .cosmetic-settings__option { display: grid; gap: 5px; place-items: center; min-height: 74px; padding: 9px; border: 1px solid #9a8051; border-radius: 10px; color: #f7e9c7; background: #18282b; text-align: center; }
+    .cosmetic-settings__option--visual { min-height: 115px; }
+    .cosmetic-settings__option img { width: 100%; height: 54px; object-fit: cover; border-radius: 6px; }
+    .cosmetic-settings__option small { color: #d7bd77; font-size: .68rem; }
+    .cosmetic-settings__option--selected { border-color: #ffe487; box-shadow: inset 0 0 0 1px #ffe487; }
+    .cosmetic-settings__option:disabled { opacity: .58; filter: grayscale(.7); }
+  `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SettingsPage {
-  readonly theme = inject(ThemeService);
   readonly language = inject(LanguageService);
   readonly nav = inject(AppNavigationService);
   readonly gameState = inject(GameStateService);
@@ -165,7 +174,9 @@ export class SettingsPage {
   readonly effectTutorial = inject(EffectTutorialService);
   readonly audio = inject(AudioService);
 
-  readonly activeTheme = computed(() => this.theme.activeTheme());
+  readonly visualSets: readonly VisualSet[] = [1, 2, 3];
+  readonly activeVisualSet = computed(() => selectedVisualSet(this.gameState.progress()));
+  readonly activeAudioPack = computed(() => selectedAudioPack(this.gameState.progress()));
   readonly isAdmin = computed(() => this.gameState.player()?.role === 'admin');
   readonly gameServiceModeLabel = computed(() => this.gameState.isMockMode() ? 'Mock' : 'Remote');
   readonly directRouteAccessLabel = computed(() => this.directRouteAccess.enabled() ? 'Accesso diretto attivo' : 'Passa da boot');
@@ -190,10 +201,18 @@ export class SettingsPage {
   volumePercent(value: number): number { return Math.round(value * 100); }
   setMusicVolume(value: string): void { this.audio.setMusicVolume(Number(value) / 100); }
   setSfxVolume(value: string): void { this.audio.setSfxVolume(Number(value) / 100); }
-  activeAudioPackLabel(): string { return this.audio.audioPacks.find((pack) => pack.id === this.audio.activeAudioPack())?.label ?? ""; }
-  activeAudioPackDescription(): string { return this.audio.audioPacks.find((pack) => pack.id === this.audio.activeAudioPack())?.description ?? ""; }
-  previousAudioPack(): void { this.shiftAudioPack(-1); }
-  nextAudioPack(): void { this.shiftAudioPack(1); }
+  ownsVisualSet(set: VisualSet): boolean { return ownsCosmetic(this.gameState.progress(), visualCosmeticId(set)); }
+  ownsAudioPack(packId: string): boolean { return ownsCosmetic(this.gameState.progress(), audioCosmeticId(packId)); }
+  selectVisualSet(set: VisualSet): void {
+    if (!this.ownsVisualSet(set)) return;
+    this.gameState.mutateProgress((progress) => ({ ...progress, selectedVisualSet: set, lastUpdatedAt: new Date().toISOString() }));
+    void this.gameState.persistProgressNow().catch(() => undefined);
+  }
+  selectAudioPack(packId: string): void {
+    if (!this.ownsAudioPack(packId) || !this.audio.audioPacks.some((pack) => pack.id === packId)) return;
+    this.gameState.mutateProgress((progress) => ({ ...progress, selectedAudioPack: packId, lastUpdatedAt: new Date().toISOString() }));
+    void this.gameState.persistProgressNow().catch(() => undefined);
+  }
   openAudioDebug(): void { if (this.audioDebugAvailable) void this.nav.go("/utils/audio-debug"); }
 
   toggleService(): void {
@@ -204,14 +223,6 @@ export class SettingsPage {
   toggleDirectRouteAccess(): void {
     if (this.production) return;
     this.directRouteAccess.toggle();
-  }
-
-  previousTheme(): void {
-    this.shiftTheme(-1);
-  }
-
-  nextTheme(): void {
-    this.shiftTheme(1);
   }
 
   boostAllStatistics(): void {
@@ -316,19 +327,4 @@ export class SettingsPage {
     }
   }
 
-  private shiftTheme(direction: -1 | 1): void {
-    const index = THEMES.indexOf(this.activeTheme());
-    const nextIndex = (index + direction + THEMES.length) % THEMES.length;
-    this.theme.setTheme(THEMES[nextIndex]);
-  }
-
-  private shiftAudioPack(direction: -1 | 1): void {
-    const packs = this.audio.audioPacks;
-    if (!packs.length) return;
-
-    const currentIndex = packs.findIndex((pack) => pack.id === this.audio.activeAudioPack());
-    const index = currentIndex >= 0 ? currentIndex : 0;
-    const nextIndex = (index + direction + packs.length) % packs.length;
-    this.audio.setAudioPack(packs[nextIndex].id);
-  }
 }

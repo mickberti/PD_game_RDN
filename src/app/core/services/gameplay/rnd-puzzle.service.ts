@@ -1,8 +1,8 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { PuzzleEngine } from "../../game/phaser/puzzle.engine";
-import { activeRdnCatalogueRuntime } from "../../game/phaser/catalogues/catalogue.registry";
+import { activeRdnCatalogueRuntime, getRdnCatalogueRuntime } from "../../game/phaser/catalogues/catalogue.registry";
 import { FreeEffectSelections } from "../../game/phaser/effects/effect-progression.config";
-import { DEFAULT_PUZZLE_NUMBER_RANGE, ImpulseResolutionPlan, PersistentLevelDefinition, PuzzleAction, PuzzleDifficulty, PuzzleOperator, PuzzleState } from "../../game/phaser/puzzle.types";
+import { DEFAULT_PUZZLE_NUMBER_RANGE, ImpulseResolutionPlan, LevelDefinition, PersistentLevelDefinition, PuzzleAction, PuzzleDifficulty, PuzzleOperator, PuzzleState } from "../../game/phaser/puzzle.types";
 import { RdnCatalogueService } from "./rdn-catalogue.service";
 import { EFFECT_PRESETS } from "../../game/phaser/effects/effect-presets.config";
 import { EffectScope, GemEffectType, LinkEffectType } from "../../game/phaser/effects/effects.models";
@@ -17,17 +17,20 @@ interface AdventureRunSave {
   seed: number;
   state: string;
 }
-interface SavedLevelRun { schemaVersion: 1 | 2; catalogueVersion: string; variant: "adventure" | "time-attack" | "free"; levelNumber: number; levelId: string; seed?: number; freeSlotCount?: number; freeDifficulty?: PuzzleDifficulty; freeEffectSelections?: FreeEffectSelections; freeInnerValues?: PuzzleOperator[]; freeRerollState?: number; state: string; savedAt: number; }
+interface SavedLevelRun { schemaVersion: 1 | 2 | 3; catalogueVersion: string; variant: "adventure" | "time-attack" | "free"; levelNumber: number; levelId: string; seed?: number; freeSlotCount?: number; freeDifficulty?: PuzzleDifficulty; freeEffectSelections?: FreeEffectSelections; freeInnerValues?: PuzzleOperator[]; freeRerollState?: number; levelSnapshot?: LevelDefinition; levelChanged?: boolean; state: string; savedAt: number; }
 
 @Injectable({ providedIn: "root" })
 export class RdnPuzzleService {
   private readonly engine = new PuzzleEngine();
   private readonly catalogue = inject(RdnCatalogueService);
   private freeMode = false;
+  private runCatalogueVersion: string = ACTIVE_RDN_CATALOGUE_VERSION;
   private freeRerollState = 1;
   private freeDifficulty: PuzzleDifficulty = "EASY";
   private freeEffectSelections: FreeEffectSelections = { gem: false, link: false, area: false };
+  private loadEpoch = 0;
   readonly level = signal(activeRdnCatalogueRuntime.generateRdnPuzzle("adventure", "EASY", 0));
+  private initialLevel: LevelDefinition = this.level();
   readonly state = signal<PuzzleState>(this.engine.createInitialState(this.level()));
   readonly previews = computed(() => this.engine.previews(this.level(), this.state()));
   readonly nextPreviews = computed(() => this.engine.previews(this.level(), this.state(), 1));
@@ -35,24 +38,29 @@ export class RdnPuzzleService {
   readonly effectPreviewEvents = computed(() => this.engine.effectPreviewEvents(this.level(), this.state()));
   readonly queueStates = computed(() => this.engine.queueStates(this.level(), this.state()));
   async load(variant: "adventure" | "time-attack" | "free", number = 1, difficulty: PuzzleDifficulty = "EASY", seed = 0, slotCount?: number, freeEffectsEnabled: boolean | FreeEffectSelections = false): Promise<void> {
+    const epoch = ++this.loadEpoch;
     const level = variant === "free" ? activeRdnCatalogueRuntime.generateRdnPuzzle("adventure", difficulty, seed, slotCount, freeEffectsEnabled) : await this.catalogue.getLevel(variant, number);
+    if (epoch !== this.loadEpoch) return;
     this.freeMode = variant === "free";
+    this.runCatalogueVersion = ACTIVE_RDN_CATALOGUE_VERSION;
     this.freeDifficulty = difficulty;
     this.freeEffectSelections = this.normalizeFreeEffectSelections(freeEffectsEnabled);
     this.freeRerollState = (Math.trunc(seed) ^ 0x6d2b79f5) >>> 0 || 1;
+    this.initialLevel = level;
     this.level.set(level);
     this.state.set(this.engine.createInitialState(level));
     if (variant === "adventure") this.clearAdventureRun();
   }
   /** Development-only caller supplies an isolated declarative level; it is never persisted as Adventure progress. */
   loadDebugLevel(level: PersistentLevelDefinition): void {
-    this.freeMode = false; this.level.set(level); this.state.set(this.engine.createInitialState(level));
+    this.loadEpoch += 1;
+    this.freeMode = false; this.runCatalogueVersion = ACTIVE_RDN_CATALOGUE_VERSION; this.initialLevel = level; this.level.set(level); this.state.set(this.engine.createInitialState(level));
   }
   dispatch(action: PuzzleAction): void {
     const level = this.level();
     const previous = this.state();
     const next = this.engine.apply(level, previous, action);
-    if (this.freeMode && action.type === "IMPULSE" && level.variant === "persistent") {
+    if (this.freeMode && action.type === "IMPULSE" && level.variant === "persistent" && !level.circularQueues) {
       this.replaceUsedFreeOperators(level, previous, next);
       return;
     }
@@ -77,17 +85,21 @@ export class RdnPuzzleService {
 
   /** Restores a compatible run atomically. Changed level/configuration data is discarded safely. */
   async resumeAdventure(number: number): Promise<boolean> {
-    const level = await this.catalogue.getLevel("adventure", number);
-    if (level.variant !== "persistent" || !level.adventure) return false;
     const raw = localStorage.getItem(ADVENTURE_RUN_STORAGE_KEY);
     if (!raw) return false;
     try {
       const save = JSON.parse(raw) as AdventureRunSave;
+      const version = save.levelVersion === "rdn-adventure-v1" ? "v011" : ACTIVE_RDN_CATALOGUE_VERSION;
+      const level = (await this.catalogue.levels(version)).find((candidate) => candidate.variant === "persistent" && candidate.number === number);
+      if (!level || level.variant !== "persistent" || !level.adventure) return false;
       if (save.version !== 1 || save.levelId !== level.id || save.configVersion !== level.adventure.version || save.levelVersion !== level.adventure.levelVersion || save.seed !== level.adventure.seed) {
         this.clearAdventureRun();
         return false;
       }
       const state = this.engine.deserialize(level, save.state);
+      this.freeMode = false;
+      this.runCatalogueVersion = version;
+      this.initialLevel = level;
       this.level.set(level);
       this.state.set(state);
       return true;
@@ -102,32 +114,83 @@ export class RdnPuzzleService {
   saveCurrentRun(variant: "adventure" | "time-attack" | "free", seed?: number, slotCount?: number): void {
     const level = this.level();
     if (typeof localStorage === "undefined") return;
-    const save: SavedLevelRun = { schemaVersion: 2, catalogueVersion: ACTIVE_RDN_CATALOGUE_VERSION, variant, levelNumber: level.number, levelId: level.id, seed, freeSlotCount: slotCount, freeDifficulty: this.freeDifficulty, ...(variant === "free" ? { freeEffectSelections: this.freeEffectSelections, freeInnerValues: level.variant === "persistent" ? [...level.innerValues] : undefined, freeRerollState: this.freeRerollState } : {}), state: this.engine.serialize(this.state()), savedAt: Date.now() };
-    localStorage.setItem(`rdn-saved-run:${ACTIVE_RDN_CATALOGUE_VERSION}:${variant}:${level.id}`, JSON.stringify(save));
+    const actualSeed = variant === "free" ? level.generation?.seed ?? seed : seed;
+    if (variant === "free" ? level.variant !== "persistent" || level.id !== `seeded-persistent-${Math.trunc(actualSeed ?? 0)}` : level.variant !== (variant === "adventure" ? "persistent" : "loader") || level.id !== `${variant === "adventure" ? "persistent" : "loader"}-${level.number}`) return;
+    const state = this.state();
+    const levelChanged = level !== this.initialLevel;
+    if (!levelChanged && state.impulses === 0 && state.rotationSteps === 0 && state.phaseCursor === 0 && state.queueCursors.every((cursor) => cursor === 0) && state.outerValues.every((value, index) => value === level.outerValues[index])) {
+      this.clearSavedRun(variant, level.id);
+      return;
+    }
+    const save: SavedLevelRun = { schemaVersion: 3, catalogueVersion: this.runCatalogueVersion, variant, levelNumber: level.number, levelId: level.id, seed: actualSeed, freeSlotCount: variant === "free" ? level.positions : slotCount, freeDifficulty: this.freeDifficulty, ...(variant === "free" ? { freeEffectSelections: this.freeEffectSelections, freeInnerValues: level.variant === "persistent" && !level.circularQueues ? [...level.innerValues] : undefined, freeRerollState: this.freeRerollState } : {}), levelSnapshot: level, levelChanged, state: this.engine.serialize(state), savedAt: Date.now() };
+    localStorage.setItem(`rdn-saved-run:${this.runCatalogueVersion}:${variant}:${level.id}`, JSON.stringify(save));
   }
-  hasSavedRun(variant: "adventure" | "time-attack" | "free", levelId: string): boolean { return typeof localStorage !== "undefined" && localStorage.getItem(`rdn-saved-run:${ACTIVE_RDN_CATALOGUE_VERSION}:${variant}:${levelId}`) !== null; }
-  clearSavedRun(variant: "adventure" | "time-attack" | "free", levelId = this.level().id): void { if (typeof localStorage !== "undefined") localStorage.removeItem(`rdn-saved-run:${ACTIVE_RDN_CATALOGUE_VERSION}:${variant}:${levelId}`); }
+  hasSavedRun(variant: "adventure" | "time-attack" | "free", levelId: string): boolean {
+    if (typeof localStorage === "undefined") return false;
+    return [ACTIVE_RDN_CATALOGUE_VERSION, "v011"].some((version) => {
+      const raw = localStorage.getItem(`rdn-saved-run:${version}:${variant}:${levelId}`);
+      if (!raw) return false;
+      try {
+        const save = JSON.parse(raw) as SavedLevelRun;
+        return save.catalogueVersion === version && save.variant === variant && save.levelId === levelId && this.savedRunHasProgress(save);
+      } catch { return false; }
+    });
+  }
+  clearSavedRun(variant: "adventure" | "time-attack" | "free", levelId = this.level().id): void { if (typeof localStorage !== "undefined") { localStorage.removeItem(`rdn-saved-run:${this.runCatalogueVersion}:${variant}:${levelId}`); localStorage.removeItem(`rdn-saved-run:${ACTIVE_RDN_CATALOGUE_VERSION}:${variant}:${levelId}`); localStorage.removeItem(`rdn-saved-run:v011:${variant}:${levelId}`); } }
   async restoreSavedRun(variant: "adventure" | "time-attack" | "free", number: number, seed?: number, slotCount?: number, freeEffectsEnabled: boolean | FreeEffectSelections = false): Promise<boolean> {
-    const initialCandidate = variant === "free" ? activeRdnCatalogueRuntime.generateRdnPuzzle("adventure", this.freeDifficulty, seed ?? 0, slotCount, freeEffectsEnabled) : await this.catalogue.getLevel(variant, number);
-    const key = `rdn-saved-run:${ACTIVE_RDN_CATALOGUE_VERSION}:${variant}:${initialCandidate.id}`;
-    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
-    if (!raw) return false;
-    try {
-      const save = JSON.parse(raw) as SavedLevelRun;
-      if ((save.schemaVersion !== 1 && save.schemaVersion !== 2) || save.catalogueVersion !== ACTIVE_RDN_CATALOGUE_VERSION || save.variant !== variant || save.levelId !== initialCandidate.id || (variant === "free" && save.seed !== seed)) return false;
-      if (variant !== "free") { this.level.set(initialCandidate); this.state.set(this.engine.deserialize(initialCandidate, save.state)); return true; }
-      const difficulty = save.freeDifficulty ?? this.freeDifficulty;
-      const selections = this.normalizeFreeEffectSelections(save.freeEffectSelections ?? freeEffectsEnabled);
-      const regenerated = activeRdnCatalogueRuntime.generateRdnPuzzle("adventure", difficulty, seed ?? 0, slotCount, selections);
-      const level = save.freeInnerValues && regenerated.variant === "persistent" ? { ...regenerated, innerValues: [...save.freeInnerValues] } : regenerated;
-      this.freeMode = true;
-      this.freeDifficulty = difficulty;
-      this.freeEffectSelections = selections;
-      this.freeRerollState = save.freeRerollState ?? ((Math.trunc(seed ?? 0) ^ 0x6d2b79f5) >>> 0 || 1);
-      this.level.set(level);
-      this.state.set(this.engine.deserialize(level, save.state));
-      return true;
-    } catch { localStorage.removeItem(key); return false; }
+    if (typeof localStorage === "undefined") return false;
+    const epoch = ++this.loadEpoch;
+    const levelId = variant === "free" ? `seeded-persistent-${Math.trunc(seed ?? 0)}` : `${variant === "adventure" ? "persistent" : "loader"}-${number}`;
+    for (const version of [ACTIVE_RDN_CATALOGUE_VERSION, "v011"]) {
+      const key = `rdn-saved-run:${version}:${variant}:${levelId}`;
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      try {
+        const save = JSON.parse(raw) as SavedLevelRun;
+        if ((save.schemaVersion !== 1 && save.schemaVersion !== 2 && save.schemaVersion !== 3) || save.catalogueVersion !== version || save.variant !== variant || save.levelId !== levelId || (variant === "free" && save.seed !== seed) || !this.savedRunHasProgress(save)) continue;
+        let level: LevelDefinition;
+        if (save.schemaVersion === 3 && !save.levelSnapshot) throw new Error("Missing saved level snapshot");
+        if (save.schemaVersion === 3 && save.levelSnapshot) {
+          level = save.levelSnapshot;
+          if (level.id !== save.levelId || level.number !== save.levelNumber || level.variant !== (variant === "time-attack" ? "loader" : "persistent") || level.outerValues.length !== level.positions) throw new Error("Invalid saved level snapshot");
+          this.engine.createInitialState(level);
+        } else if (variant === "free") {
+          const difficulty = save.freeDifficulty ?? this.freeDifficulty;
+          const selections = this.normalizeFreeEffectSelections(save.freeEffectSelections ?? freeEffectsEnabled);
+          const regenerated = getRdnCatalogueRuntime(version).generateRdnPuzzle("adventure", difficulty, seed ?? 0, save.freeSlotCount ?? slotCount, selections);
+          level = save.freeInnerValues && regenerated.variant === "persistent" && !regenerated.circularQueues ? { ...regenerated, innerValues: [...save.freeInnerValues] } : regenerated;
+        } else {
+          const levels = await this.catalogue.levels(version);
+          const found = levels.find((candidate) => candidate.variant === (variant === "adventure" ? "persistent" : "loader") && candidate.number === number);
+          if (!found) continue;
+          level = found;
+        }
+        const state = this.engine.deserialize(level, save.state);
+        if (state.outerValues.length !== level.positions || state.queueCursors.length !== level.positions) throw new Error("Invalid saved puzzle state");
+        if (epoch !== this.loadEpoch) return false;
+        if (variant === "free") {
+          this.freeDifficulty = save.freeDifficulty ?? this.freeDifficulty;
+          this.freeEffectSelections = this.normalizeFreeEffectSelections(save.freeEffectSelections ?? freeEffectsEnabled);
+          this.freeRerollState = save.freeRerollState ?? ((Math.trunc(seed ?? 0) ^ 0x6d2b79f5) >>> 0 || 1);
+        }
+        this.freeMode = variant === "free";
+        this.runCatalogueVersion = version;
+        this.initialLevel = level;
+        this.level.set(level);
+        this.state.set(state);
+        return true;
+      } catch { /* Keep the saved run if catalogue loading failed; the player can retry or restart. */ }
+    }
+    return false;
+  }
+
+  private savedRunHasProgress(save: SavedLevelRun): boolean {
+    if ((save.schemaVersion !== 1 && save.schemaVersion !== 2 && save.schemaVersion !== 3) || save.schemaVersion === 3 && !save.levelSnapshot) return false;
+    const state = JSON.parse(save.state) as Partial<PuzzleState>;
+    if (!Array.isArray(state.outerValues) || !Array.isArray(state.queueCursors)) return false;
+    if ((state.impulses ?? 0) > 0 || (state.rotationSteps ?? 0) > 0 || (state.phaseCursor ?? 0) > 0 || state.queueCursors.some((cursor) => cursor !== 0)) return true;
+    if (save.schemaVersion !== 3) return false;
+    return save.levelChanged === true || state.outerValues.some((value, index) => value !== save.levelSnapshot!.outerValues[index]);
   }
 
   /** Free mode recycles every successfully used gear gem into a different operator. */

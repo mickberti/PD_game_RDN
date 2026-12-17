@@ -34,6 +34,10 @@ const implementations = {
     import("../../src/app/core/game/phaser/catalogues/v011/catalog.builder.ts"),
     import("../../src/app/core/game/phaser/catalogues/v011/catalogue.contract.ts"),
   ]),
+  v012: () => Promise.all([
+    import("../../src/app/core/game/phaser/catalogues/v012/catalog.builder.ts"),
+    import("../../src/app/core/game/phaser/catalogues/v012/catalogue.contract.ts"),
+  ]),
 };
 const loadImplementation = implementations[version];
 if (!loadImplementation) throw new Error(`Motore catalogo RDN non disponibile per la versione ${version}.`);

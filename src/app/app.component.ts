@@ -9,6 +9,7 @@ import { Router } from "@angular/router";
 import { register } from 'swiper/element/bundle';
 import { DirectRouteAccessService } from "./core/services/app/navigation/direct-route-access.service";
 import { AudioService } from "./core/audio/audio.service";
+import { selectedAudioPack } from "./core/models/cosmetics.config";
 
 register();
 
@@ -42,6 +43,7 @@ export class AppComponent {
 
 	
 	constructor() {
+		effect(() => this.audio.setAudioPack(selectedAudioPack(this.gameState.progress())));
 		this.initializeApp();
 	}
 	

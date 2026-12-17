@@ -74,6 +74,37 @@ describe("PuzzleEngine", () => {
     expect(invalid.queueCursors[0]).toBe(0);
   });
 
+  it("cycles Adventure operators including specials and restores the cursor on undo", () => {
+    const definition: LevelDefinition = { id: "circular-spec", number: 1, title: "Circular", schemaVersion: 1, variant: "persistent", positions: 4, initialRotation: 0, outerValues: [5, 1, 1, 1], innerValues: [-1, 1, 1, 1], circularQueues: [[-1, "divide2", -2], [1, -1, 2], [1, -2, 3], [1, -3, 2]], slotPhases: [[{ outerIndex: 0 }]] };
+    const initial = engine.createInitialState(definition);
+    const first = engine.apply(definition, initial, { type: "IMPULSE" });
+    expect(engine.queueStates(definition, first)[0]).toEqual(jasmine.objectContaining({ current: "divide2", preview: [-2, -1], refillRule: "circular" }));
+    const second = engine.apply(definition, first, { type: "IMPULSE" });
+    expect(second.outerValues[0]).toBe(2);
+    expect(second.consumedSpecialOperatorIndexes).toEqual([]);
+    const third = engine.apply(definition, second, { type: "IMPULSE" });
+    expect(engine.queueStates(definition, third)[0].current).toBe(-1);
+    expect(engine.apply(definition, third, { type: "UNDO" }).queueCursors[0]).toBe(2);
+    expect(engine.deserialize(definition, engine.serialize(second)).queueCursors[0]).toBe(2);
+    expect(engine.apply(definition, third, { type: "RESTART" }).queueCursors[0]).toBe(0);
+    const invalidDefinition: LevelDefinition = { ...definition, outerValues: [4, 1, 1, 1] };
+    const invalidFirst = engine.apply(invalidDefinition, engine.createInitialState(invalidDefinition), { type: "IMPULSE" });
+    expect(engine.apply(invalidDefinition, invalidFirst, { type: "IMPULSE" }).queueCursors[0]).toBe(1);
+  });
+
+  it("keeps elemental affinity attached to each circular queue entry", () => {
+    const definition: LevelDefinition = { id: "mixed-elements", number: 1, title: "Mixed elements", schemaVersion: 1, variant: "persistent", positions: 4, initialRotation: 0, outerValues: [5, 1, 1, 1], innerValues: [-1, 1, 1, 1], circularQueues: [[-1, "divide2", -2], [1, -1, 2], [1, -2, 3], [1, -3, 2]], circularQueueElements: [["fire", null, null], [null, "ice", null], [null, null, null], [null, null, null]], innerElements: ["fire", null, null, null], slotPhases: [[{ outerIndex: 0 }]] };
+    const initial = engine.createInitialState(definition);
+    expect(engine.getInnerElement(definition, initial, 0)).toBe("fire");
+    const first = engine.apply(definition, initial, { type: "IMPULSE" });
+    expect(engine.getInnerElement(definition, first, 0)).toBeNull();
+    const second = engine.apply(definition, first, { type: "IMPULSE" });
+    expect(engine.getInnerElement(definition, second, 0)).toBeNull();
+    const third = engine.apply(definition, second, { type: "IMPULSE" });
+    expect(engine.getInnerElement(definition, third, 0)).toBe("fire");
+    expect(engine.getInnerElement(definition, engine.apply(definition, third, { type: "UNDO" }), 0)).toBeNull();
+  });
+
   it("precomputes a direct impulse without mutating the source state", () => {
     const definition = level([5, 1, 1, 1], [-2, 1, 1, 1]);
     const initial = engine.createInitialState(definition);

@@ -192,6 +192,7 @@ export interface ModeItem {
 	frame: FrameItem;
 	route: string;
 	availability?: AvailabilityWindow;
+	disabled?: boolean;
 	progress?: Progress | null;
 	mastery?: masteryType;
 }

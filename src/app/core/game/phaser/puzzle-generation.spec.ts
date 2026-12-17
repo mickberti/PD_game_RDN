@@ -12,6 +12,41 @@ describe("seeded RDN generation", () => {
     expect(first.generation).toEqual(second.generation);
   });
 
+  it("generates balanced circular Free queues and replays their actual operators", () => {
+    const engine = new PuzzleEngine();
+    for (const [difficulty, positions] of [["EASY", 4], ["NORMAL", 6], ["HARD", 8], ["EXPERT", 9]] as const) {
+      const level = generateRdnPuzzle("adventure", difficulty, 12345, positions);
+      expect(level.variant).withContext(difficulty).toBe("persistent");
+      if (level.variant !== "persistent") continue;
+      const queues = level.circularQueues ?? [];
+      expect(queues).toHaveSize(positions);
+      const expectedLength = positions <= 5 ? 3 : positions <= 7 ? 4 : 5;
+      for (const queue of queues) {
+        expect(queue).toHaveSize(expectedLength);
+        const numeric = queue.filter((value): value is number => typeof value === "number");
+        expect(Math.abs(numeric.filter((value) => value > 0).length - numeric.filter((value) => value < 0).length)).toBeLessThanOrEqual(1);
+        expect(new Set(queue).size).toBe(queue.length);
+      }
+      for (let index = 0; index < (level.circularQueueElements?.length ?? 0); index += 1) {
+        const elements = level.circularQueueElements?.[index] ?? [];
+        expect(elements).toHaveSize(queues[index].length);
+        expect(elements.every((affinity, entry) => typeof queues[index][entry] === "number" || affinity === null)).toBeTrue();
+        if (elements.some((affinity) => affinity !== null) && queues[index].filter((operator) => typeof operator === "number").length > 1) expect(elements).toContain(null);
+      }
+      let state = engine.createInitialState(level);
+      for (const move of level.solutionMoves ?? []) {
+        const clockwise = ((move.rotation - state.rotation) % positions + positions) % positions;
+        if (clockwise) state = engine.apply(level, state, { type: "ROTATE", direction: clockwise <= positions / 2 ? "CW" : "CCW", steps: clockwise <= positions / 2 ? clockwise : positions - clockwise });
+        const innerIndex = engine.getInnerIndex(level, move.outerIndex, state.rotation);
+        expect(engine.getInnerValue(level, state, innerIndex)).withContext(difficulty).toBe(move.operator);
+        state = engine.apply(level, state, { type: "IMPULSE" });
+      }
+      expect(state.won).withContext(difficulty).toBeTrue();
+      const again = generateRdnPuzzle("adventure", difficulty, 12345, positions);
+      if (again.variant === "persistent") expect(again.circularQueues).toEqual(queues);
+    }
+  });
+
   it("keeps generated Free queues deterministic and numeric operators bounded", () => {
     for (const difficulty of ["EASY", "NORMAL", "HARD", "EXPERT"] as const) {
       const level = generateRdnPuzzle("time-attack", difficulty, 12345, 8);

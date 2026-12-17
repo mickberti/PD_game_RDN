@@ -70,6 +70,9 @@ export interface GameProgress {
   dailyLogin: DailyLoginProgress;
   claimedStatisticAwardTiers: Partial<Record<StatisticType, number>>;
   purchasedShopItems?: Record<string, PurchasedShopItemProgress>;
+  /** Cosmetic choices are synced with progress; the base sets remain available to everyone. */
+  selectedVisualSet?: 1 | 2 | 3;
+  selectedAudioPack?: string;
   activatedEvents?: Record<string, ActivatedEventProgress>;
   welcomeBonusClaimed?: boolean;
   lastUpdatedAt: string;

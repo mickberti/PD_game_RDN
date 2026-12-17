@@ -6,7 +6,7 @@ import { atlasData as effectAtlas } from "../../../../assets/game/fantasy_bg/atl
 import { atlasData as effectActionAtlas } from "../../../../assets/game/fantasy_bg/atlas/atlas-effect-set2";
 import { atlasData as gemAtlas } from "../../../../assets/game/fantasy_bg/atlas/atlas-gem-set1";
 import { atlasData as uiIconAtlas } from "../../../../assets/ui/fantasy_bg/atlas/atlas-icons-set1";
-import { RDN_BOARD_LAYOUTS, RDN_GEM_NUMERAL_CONFIG, RDN_MOTION, RDN_PHASER_VISUAL_CONFIG, RdnBoardLayout, getRdnBoardLayout, getRdnGemSlotOffset, getRdnThemeDecorationCalibration, rdnGearTextureKey, rdnRingTextureKey } from "./config/board-layout.config";
+import { RDN_BOARD_LAYOUTS, RDN_GEM_NUMERAL_CONFIG, RDN_MOTION, RDN_PHASER_VISUAL_CONFIG, RDN_QUEUE_PREVIEW_VISUAL, RdnBoardLayout, RdnQueuePreviewOffset, getRdnBoardLayout, getRdnGemSlotOffset, getRdnQueuePreviewPlacementCalibration, getRdnThemeDecorationCalibration, rdnGearTextureKey, rdnRingTextureKey } from "./config/board-layout.config";
 import { LevelEffectConfigResolver } from "./effects/level-effect-config.resolver";
 import { AreaEffectRange, AreaEffectType, EffectEngineEvent, EffectScope, ElementalAffinity, GemEffectType, LinkEffectType, ResolvedEffect } from "./effects/effects.models";
 import { EffectPhaserRenderer, EffectGemPosition } from "./effects/effect-phaser.renderer";
@@ -17,9 +17,9 @@ import { effectAssetFrame, effectAssetTexture, isEffectVisuallyActive, shouldPre
 import { RdnActionId } from "./config/rdn-actions.config";
 
 export interface RdnHudAction { id: RdnActionId; icon: string; label: string; description: string; charges: number; disabled: boolean; }
-export interface RdnHudAudio { musicMuted: boolean; sfxMuted: boolean; musicVolume: number; sfxVolume: number; activePackId: string; packs: readonly { id: string; label: string }[]; }
-export interface RdnSceneModel { level: LevelDefinition; state: PuzzleState; previews: AlignmentPreview[]; nextPreviews: AlignmentPreview[]; flows: FlowState[]; effectPreviewEvents: readonly EffectEngineEvent[]; queueStates: readonly QueueState[]; actions: readonly RdnHudAction[]; modeLabel: string; freeSettings?: { difficulty: "EASY" | "NORMAL" | "HARD" | "EXPERT"; slotCount: number; effectsEnabled: boolean; theme: 1 | 2 | 3; }; playground?: { group: string; groupIndex: number; groupTotal: number; scenario: string; index: number; total: number; lines: readonly string[] }; tutorial: EffectTutorialDefinition | null; selectedGemIndex: number | null; selectedGearGemIndex: number | null; selectedLinkEffectId: string | null; outcome: "win" | "lose" | null; levelReward?: { coins: number; bonusClaimed: boolean; adUnavailable: boolean }; timeRemaining: number | null; timeRemainingMs?: number | null; timeTotalSeconds?: number; showInfo: boolean; showSettings: boolean; audio: RdnHudAudio; }
-export interface RdnSceneActions { rotate(direction: "CW" | "CCW", steps: number): void; impulse(): ImpulseResolutionPlan | null; action(slot: number): boolean; restart(): void; undo(): void; continue(): void; retry(): void; exit(): void; claimDoubleReward(): void; info(): void; closeInfo(): void; openSettings(): void; closeSettings(): void; toggleMusicMute(): void; toggleSfxMute(): void; adjustMusicVolume(delta: number): void; adjustSfxVolume(delta: number): void; shiftAudioPack(direction: -1 | 1): void; dismissTutorial(id: string): void; gemInfo(index: number, source?: "ring" | "gear"): void; linkInfo(effectId: string): void; /** Presentation emits semantic cues; Angular owns playback. */ audioCue(cue: string): void; stopSfx(): void; nextPlaygroundGroup?(): void; previousPlaygroundGroup?(): void; nextPlaygroundScenario?(): void; previousPlaygroundScenario?(): void; }
+export interface RdnHudAudio { musicMuted: boolean; sfxMuted: boolean; musicVolume: number; sfxVolume: number; activePackId: string; packs: readonly { id: string; label: string; owned: boolean }[]; }
+export interface RdnSceneModel { level: LevelDefinition; state: PuzzleState; previews: AlignmentPreview[]; nextPreviews: AlignmentPreview[]; flows: FlowState[]; effectPreviewEvents: readonly EffectEngineEvent[]; queueStates: readonly QueueState[]; actions: readonly RdnHudAction[]; modeLabel: string; visualSet: 1 | 2 | 3; freeSettings?: { difficulty: "EASY" | "NORMAL" | "HARD" | "EXPERT"; slotCount: number; effectsEnabled: boolean; }; playground?: { group: string; groupIndex: number; groupTotal: number; scenario: string; index: number; total: number; lines: readonly string[] }; tutorial: EffectTutorialDefinition | null; selectedGemIndex: number | null; selectedGearGemIndex: number | null; selectedLinkEffectId: string | null; outcome: "win" | "lose" | null; levelReward?: { coins: number; bonusClaimed: boolean; adUnavailable: boolean }; timeRemaining: number | null; timeRemainingMs?: number | null; timeTotalSeconds?: number; showInfo: boolean; showSettings: boolean; audio: RdnHudAudio; }
+export interface RdnSceneActions { rotate(direction: "CW" | "CCW", steps: number): void; impulse(): ImpulseResolutionPlan | null; action(slot: number): boolean; restart(): void; undo(): void; continue(): void; retry(): void; exit(): void; claimDoubleReward(): void; info(): void; closeInfo(): void; openSettings(): void; closeSettings(): void; toggleMusicMute(): void; toggleSfxMute(): void; adjustMusicVolume(delta: number): void; adjustSfxVolume(delta: number): void; dismissTutorial(id: string): void; gemInfo(index: number, source?: "ring" | "gear"): void; linkInfo(effectId: string): void; /** Presentation emits semantic cues; Angular owns playback. */ audioCue(cue: string): void; stopSfx(): void; nextPlaygroundGroup?(): void; previousPlaygroundGroup?(): void; nextPlaygroundScenario?(): void; previousPlaygroundScenario?(): void; }
 const formatOperator = (value: PuzzleOperator | null): string => value === null ? "—" : value === "divide2" ? "÷2" : value === "divide3" ? "÷3" : value === "zero" ? "0" : value === "invert" ? "±" : value === "skip" ? "≫" : value > 0 ? `+${value}` : String(value);
 const VISUAL_SET_COUNT = 3;
 const format = (value: number | null): string => value === null ? "—" : value > 0 ? `+${value}` : String(value);
@@ -32,6 +32,7 @@ const UI_ICON_BY_BUTTON_LABEL: Readonly<Record<string, string>> = { "⌂": "icon
 type ImpactEffectPresentation = { frame: string; breaks: boolean; audioCue?: string };
 type UserActionTarget = { id: number; position: Phaser.Math.Vector2; previousValue: number };
 type UserActionEffectPresentation = { frame: string; texture: "rdn-effects" | "rdn-effect-actions"; cue: string };
+type QueueAnimationSlot = { index: number; stage: 0 | 1 | 2; sphere: Phaser.GameObjects.Image; text?: Phaser.GameObjects.Text; localX: number; localY: number; radius: number; fontSize: number; reservedWidthRatio: number; elementalAffinity: ElementalAffinity | null; visualSet: number };
 
 /** Phaser-only presentation layer. It never calculates puzzle rules. */
 export class RdnPhaserScene extends Phaser.Scene {
@@ -63,6 +64,11 @@ export class RdnPhaserScene extends Phaser.Scene {
   private countdownValue?: Phaser.GameObjects.Text;
   /** Value spheres are outside the gear container so they can render above energy trails. */
   private innerSlots: Array<{ sphere: Phaser.GameObjects.Image; text: Phaser.GameObjects.Text; badge?: Phaser.GameObjects.Container; localX: number; localY: number }> = [];
+  private queuePreviewSlots: Array<{ sphere: Phaser.GameObjects.Image; text?: Phaser.GameObjects.Text; localX: number; localY: number }> = [];
+  private queueAnimationSlots: QueueAnimationSlot[] = [];
+  private queueTransitionGhosts: Array<{ sphere: Phaser.GameObjects.Image; text?: Phaser.GameObjects.Text; localX: number; localY: number }> = [];
+  private queueTransitionTweens: Phaser.Tweens.Tween[] = [];
+  private readonly pendingQueueTransitions = new Map<number, [PuzzleOperator, PuzzleOperator, PuzzleOperator]>();
   /** Kept during an impulse so each number can change at its own arrival instant. */
   private outerSlots = new Map<number, { gem: Phaser.GameObjects.Image; text: Phaser.GameObjects.Text }>();
   private readonly impactObjects = new Set<Phaser.GameObjects.GameObject>();
@@ -126,7 +132,16 @@ export class RdnPhaserScene extends Phaser.Scene {
     this.render();
   }
   setModel(model: RdnSceneModel): void {
-    if (model.level !== this.model?.level) { this.revealedYellowPreviewKeys.clear(); this.revealedActiveFlowKeys.clear(); }
+    const previous = this.model;
+    if (model.level !== previous?.level) { this.revealedYellowPreviewKeys.clear(); this.revealedActiveFlowKeys.clear(); this.pendingQueueTransitions.clear(); }
+    else if (previous && model.state.impulses > previous.state.impulses) {
+      for (let index = 0; index < model.level.positions; index += 1) {
+        const oldQueue = previous.queueStates[index];
+        const newQueue = model.queueStates[index];
+        if (oldQueue?.refillRule !== "circular" || newQueue?.refillRule !== "circular" || model.state.queueCursors[index] <= previous.state.queueCursors[index] || oldQueue.current === null || oldQueue.preview.length < 2) continue;
+        this.pendingQueueTransitions.set(index, [oldQueue.current, oldQueue.preview[0], oldQueue.preview[1]]);
+      }
+    }
     if (model.selectedGemIndex !== this.model?.selectedGemIndex || model.selectedGearGemIndex !== this.model?.selectedGearGemIndex) { this.infoScrollForGem = null; this.infoScrollOffset = 0; this.infoScrollMax = 0; }
     const countdownOnlyUpdate = this.isCountdownOnlyUpdate(model);
     this.model = model;
@@ -167,6 +182,9 @@ export class RdnPhaserScene extends Phaser.Scene {
   }
   render(): void {
     if (!this.model) return; const { width, height } = this.scale; const m = this.model; const cx = width / 2; const cy = height * .49; const outerR = Math.min(width * RDN_PHASER_VISUAL_CONFIG.boardWidthRadiusRatio, height * RDN_PHASER_VISUAL_CONFIG.boardHeightRadiusRatio); const visualSet = this.visualSet(m); this.layout = getRdnBoardLayout(m.level.positions); const layout = this.layout; const themeDecoration = getRdnThemeDecorationCalibration(layout.positions, visualSet); this.gearThemeAngleOffset = themeDecoration.gear.angleOffset; const wheelR = outerR * (layout.gear.diameter + themeDecoration.gear.diameterOffset) / 2; const ringX = cx + outerR * (layout.ring.offsetX + themeDecoration.ring.offsetX); const ringY = cy + outerR * (layout.ring.offsetY + themeDecoration.ring.offsetY); const gearX = cx + outerR * (layout.gear.offsetX + themeDecoration.gear.offsetX); const gearY = cy + outerR * (layout.gear.offsetY + themeDecoration.gear.offsetY);
+    for (const tween of this.queueTransitionTweens) tween.stop();
+    this.queueTransitionTweens = [];
+    this.queueTransitionGhosts = [];
     for (const flow of this.trailFlows) this.tweens.killTweensOf(flow);
     this.trailFlows = [];
     for (const effect of this.trailEffects) this.tweens.killTweensOf(effect);
@@ -182,6 +200,8 @@ export class RdnPhaserScene extends Phaser.Scene {
     this.impactParticlePool = [];
     this.children.removeAll(true);
     this.innerSlots = [];
+    this.queuePreviewSlots = [];
+    this.queueAnimationSlots = [];
     this.outerSlots.clear();
     this.addBackground(cx, height / 2, width, height, `rdn-bg-${visualSet}`);
     this.add.rectangle(cx, height / 2, width, height, 0x07100c, .22).setDepth(-3);
@@ -224,7 +244,34 @@ export class RdnPhaserScene extends Phaser.Scene {
     }
     this.wheelCenter = { x: gearX, y: gearY, radius: wheelR }; this.wheel = this.add.container(gearX, gearY); this.wheel.add(this.addGear(wheelR * 2, rdnGearTextureKey(layout, visualSet)));
     const blockedSources = new Set(m.flows.filter((flow) => flow.active && !flow.interactable).map((flow) => flow.sourceId));
-    for (let index = 0; index < m.level.positions; index += 1) { const point = this.innerSlotPoint(0, 0, wheelR, index, m.level.positions, layout.innerSlots.angleOffset, visualSet); const innerIndex = index; const queue = m.level.variant === "loader" ? m.queueStates[innerIndex] : undefined; const rawValue = m.level.variant === "persistent" ? m.level.innerValues[innerIndex] : queue?.current ?? null; const consumed = typeof rawValue === "string" && m.state.consumedSpecialOperatorIndexes.includes(innerIndex); const exhausted = queue?.exhausted ?? false; const value = consumed || exhausted ? null : rawValue; const elementalAffinity = typeof value === "number" ? this.gearOperatorElement(m.level, m.state, innerIndex) : null; const sphereRadius = outerR * layout.innerSlots.sphereRadius; const blocked = blockedSources.has(innerIndex); const deactivated = blocked || consumed || exhausted; const specialIcon = deactivated ? undefined : this.gearSpecialIcon(value); const gem = specialIcon ? this.add.image(gearX + point.x, gearY + point.y, specialIcon.texture, specialIcon.frame).setDisplaySize(sphereRadius * 2.18, sphereRadius * 2.18).setDepth(4) : this.gem(gearX + point.x, gearY + point.y, sphereRadius, index, visualSet, deactivated, typeof rawValue === "string", elementalAffinity).setDepth(4); gem.setInteractive().on("pointerup", (pointer: Phaser.Input.Pointer) => this.openGemInfoFromTap(pointer, innerIndex, "gear")); const text = this.sphereLabel(gearX + point.x, gearY + point.y, specialIcon ? "" : consumed || exhausted ? "" : formatOperator(value), sphereRadius, deactivated ? 0xd8d8d8 : 0xffffff, outerR * numeralConfig.innerFontSizeRatio, numeralConfig.reservedWidthRatio).setDepth(5); const badge = queue ? this.queueBadge(gearX + point.x + sphereRadius * .72, gearY + point.y + sphereRadius * .72, queue.remainingCount, exhausted) : undefined; this.innerSlots.push({ sphere: gem, text, badge, localX: point.x, localY: point.y }); }
+    for (let index = 0; index < m.level.positions; index += 1) {
+      const point = this.innerSlotPoint(0, 0, wheelR, index, m.level.positions, layout.innerSlots.angleOffset, visualSet);
+      const queue = m.queueStates[index];
+      const rawValue = queue ? queue.current : m.level.variant === "persistent" ? m.level.innerValues[index] : null;
+      const consumed = typeof rawValue === "string" && queue?.refillRule !== "circular" && m.state.consumedSpecialOperatorIndexes.includes(index);
+      const exhausted = queue?.exhausted ?? false;
+      const value = consumed || exhausted ? null : rawValue;
+      const elementalAffinity = this.gearOperatorElement(m.level, m.state, index);
+      const sphereRadius = outerR * layout.innerSlots.sphereRadius;
+      const deactivated = blockedSources.has(index) || consumed || exhausted;
+
+      if (queue?.refillRule === "circular") {
+        const placement = getRdnQueuePreviewPlacementCalibration(m.level.positions, visualSet, index);
+        queue.preview.slice(0, 2).forEach((operator, previewIndex) => {
+          const offset = previewIndex === 0 ? placement.first : placement.second;
+          this.addQueuePreview(gearX, gearY, point, sphereRadius, operator, index, visualSet, this.gearOperatorElement(m.level, m.state, index, previewIndex + 1), offset, previewIndex);
+        });
+      }
+
+      const specialIcon = deactivated ? undefined : this.gearSpecialIcon(value);
+      const gem = specialIcon ? this.add.image(gearX + point.x, gearY + point.y, specialIcon.texture, specialIcon.frame).setDisplaySize(sphereRadius * 2.18, sphereRadius * 2.18).setDepth(4) : this.gem(gearX + point.x, gearY + point.y, sphereRadius, index, visualSet, deactivated, typeof rawValue === "string", elementalAffinity).setDepth(4);
+      gem.setInteractive().on("pointerup", (pointer: Phaser.Input.Pointer) => this.openGemInfoFromTap(pointer, index, "gear"));
+      const fontSize = outerR * numeralConfig.innerFontSizeRatio;
+      const text = this.sphereLabel(gearX + point.x, gearY + point.y, specialIcon ? "" : consumed || exhausted ? "" : formatOperator(value), sphereRadius, deactivated ? 0xd8d8d8 : 0xffffff, fontSize, numeralConfig.reservedWidthRatio).setDepth(5);
+      const badge = queue?.refillRule === "none" ? this.queueBadge(gearX + point.x + sphereRadius * .72, gearY + point.y + sphereRadius * .72, queue.remainingCount, exhausted) : undefined;
+      this.innerSlots.push({ sphere: gem, text, badge, localX: point.x, localY: point.y });
+      if (queue?.refillRule === "circular") this.queueAnimationSlots.push({ index, stage: 0, sphere: gem, text, localX: point.x, localY: point.y, radius: sphereRadius, fontSize, reservedWidthRatio: numeralConfig.reservedWidthRatio, elementalAffinity, visualSet });
+    }
     const impulse = this.add.circle(gearX, gearY, wheelR * layout.impulse.radius, 0x2b6240).setStrokeStyle(5, 0xd6b75d).setDepth(2).setInteractive();
     impulse.on("pointerdown", () => this.fireImpulse(impulse));
     const impulseIcon = this.actionIcon(gearX, gearY, wheelR * layout.impulse.iconSize, "action-holy-star", 3);
@@ -238,6 +285,7 @@ export class RdnPhaserScene extends Phaser.Scene {
     wheelHit.on("pointerup", () => this.release());
     wheelHit.on("pointerout", () => this.release());
     this.setWheelAngle(m.state.rotationTurns * 360 / m.level.positions); this.wheel.setSize(wheelR * 2, wheelR * 2);
+    this.playQueueTransitions();
     const operationFloatKey = `${m.level.id}-${m.state.impulses}`;
     if (m.state.impulses > 0 && operationFloatKey !== this.lastOperationFloatKey) {
       this.lastOperationFloatKey = operationFloatKey;
@@ -252,7 +300,7 @@ export class RdnPhaserScene extends Phaser.Scene {
     }
     if (m.actions.length) this.actionPanel(cx, height, m.actions);
     if (m.playground) this.playgroundOverlay(width, height, m.playground);
-    if (m.tutorial) this.tutorialDialog(cx, cy, m.tutorial); else if (m.outcome) this.dialog(cx, cy, m.outcome, m); else if (this.hasInfoOverlay(m)) { this.infoBackdrop(cx, cy, width, height); if (m.showSettings) this.settingsDialog(cx, cy, m); else if (m.selectedLinkEffectId !== null) this.linkInfoDialog(cx, cy, m, m.selectedLinkEffectId); else if (m.selectedGearGemIndex !== null) this.gearGemInfoDialog(cx, cy, m, m.selectedGearGemIndex); else if (m.selectedGemIndex !== null) this.gemInfoDialog(cx, cy, m, m.selectedGemIndex); else if (m.showInfo) { if (m.playground) this.playgroundInfoDialog(cx, cy); else if (m.freeSettings) this.freeInfoDialog(cx, cy, m.freeSettings); else this.infoDialog(cx, cy, m); } }
+    if (m.tutorial) this.tutorialDialog(cx, cy, m.tutorial); else if (m.outcome) this.dialog(cx, cy, m.outcome, m); else if (this.hasInfoOverlay(m)) { this.infoBackdrop(cx, cy, width, height); if (m.showSettings) this.settingsDialog(cx, cy, m); else if (m.selectedLinkEffectId !== null) this.linkInfoDialog(cx, cy, m, m.selectedLinkEffectId); else if (m.selectedGearGemIndex !== null) this.gearGemInfoDialog(cx, cy, m, m.selectedGearGemIndex); else if (m.selectedGemIndex !== null) this.gemInfoDialog(cx, cy, m, m.selectedGemIndex); else if (m.showInfo) { if (m.playground) this.playgroundInfoDialog(cx, cy); else if (m.freeSettings) this.freeInfoDialog(cx, cy, m); else this.infoDialog(cx, cy, m); } }
   }
   private beginDrag(pointer: Phaser.Input.Pointer): void { if (performance.now() < this.suppressBoardTapUntil) return; this.pointerDownAt = { x: pointer.x, y: pointer.y }; if (this.model?.selectedGemIndex !== null && this.infoScrollMax > 0) { this.infoScrollDragY = pointer.y; return; } if (this.busy || !this.model || this.model.outcome || this.hasInfoOverlay(this.model) || this.model.tutorial) return; const dx = pointer.x - this.wheelCenter.x; const dy = pointer.y - this.wheelCenter.y; const distance = Math.hypot(dx, dy); if (distance > this.wheelCenter.radius || distance < this.wheelCenter.radius * .3) return; this.dragging = true; this.dragStart = Math.atan2(dy, dx); this.dragDelta = 0; }
   private drag(pointer: Phaser.Input.Pointer): void { if (this.infoScrollDragY !== null) { const delta = this.infoScrollDragY - pointer.y; this.infoScrollDragY = pointer.y; this.scrollInfo(delta); return; } if (!this.dragging || !this.wheel || !pointer.isDown || !this.model) return; const a = Math.atan2(pointer.y - this.wheelCenter.y, pointer.x - this.wheelCenter.x); let delta = (a - this.dragStart) * 180 / Math.PI; if (delta > 180) delta -= 360; if (delta < -180) delta += 360; this.dragDelta = delta; this.setWheelAngle(this.model.state.rotationTurns * 360 / this.model.level.positions + delta); }
@@ -276,7 +324,7 @@ export class RdnPhaserScene extends Phaser.Scene {
     if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
     this.tweens.add({ targets: impulseIcon, scaleX: impulseIcon.scaleX * 1.035, scaleY: impulseIcon.scaleY * 1.035, alpha: .92, duration: 1250, ease: "Sine.InOut", yoyo: true, repeat: -1 });
   }
-  private keepLabelsUpright(): void { if (!this.wheel) return; const angle = this.wheel.rotation; const cos = Math.cos(angle); const sin = Math.sin(angle); for (const slot of this.innerSlots) { const x = this.wheel.x + slot.localX * cos - slot.localY * sin; const y = this.wheel.y + slot.localX * sin + slot.localY * cos; slot.sphere.setPosition(x, y); slot.text.setPosition(x, y).setAngle(0); slot.badge?.setPosition(x + slot.sphere.displayWidth * .33, y + slot.sphere.displayHeight * .33).setAngle(0); } }
+  private keepLabelsUpright(): void { if (!this.wheel) return; const angle = this.wheel.rotation; const cos = Math.cos(angle); const sin = Math.sin(angle); for (const slot of this.innerSlots) { const x = this.wheel.x + slot.localX * cos - slot.localY * sin; const y = this.wheel.y + slot.localX * sin + slot.localY * cos; slot.sphere.setPosition(x, y); slot.text.setPosition(x, y).setAngle(0); slot.badge?.setPosition(x + slot.sphere.displayWidth * .33, y + slot.sphere.displayHeight * .33).setAngle(0); } for (const slot of [...this.queuePreviewSlots, ...this.queueTransitionGhosts]) { const x = this.wheel.x + slot.localX * cos - slot.localY * sin; const y = this.wheel.y + slot.localX * sin + slot.localY * cos; slot.sphere.setPosition(x, y); slot.text?.setPosition(x, y).setAngle(0); } }
   private fireImpulse(core: Phaser.GameObjects.Arc): void {
     if (this.busy) this.interruptImpulsePresentation();
     if (!this.model || this.model.state.won || this.model.outcome || this.hasInfoOverlay(this.model) || this.model.tutorial || this.model.flows.some((flow) => !flow.interactable)) return;
@@ -770,17 +818,99 @@ export class RdnPhaserScene extends Phaser.Scene {
     } });
   }
   /** Fixed visual identity: Adventure = set 1, Time Attack = set 2, Free = set 3. */
-  private visualSet(model: RdnSceneModel): 1 | 2 | 3 { return model.freeSettings?.theme ?? (model.level.variant === "loader" ? 2 : 1); }
+  private visualSet(model: RdnSceneModel): 1 | 2 | 3 { return model.visualSet; }
   private infoPanelTexture(model: RdnSceneModel | undefined = this.model): string { return `rdn-info-panel-set${model ? this.visualSet(model) : 1}`; }
   private addBackground(x: number, y: number, width: number, height: number, key: string): void { const background = this.add.image(x, y, key); const scale = RDN_PHASER_VISUAL_CONFIG.backgroundScalePercent / 100; background.setDisplaySize(width * scale, height * scale).setDepth(-4); }
   private addDecor(x: number, y: number, diameter: number, key: string, angle: number, widthScale = 1, heightScale = 1): void { const ring = this.add.image(x, y, key); const baseScale = diameter / Math.max(ring.width, ring.height); ring.setScale(baseScale * widthScale, baseScale * heightScale).setAngle(angle); }
   private addGear(diameter: number, key: string): Phaser.GameObjects.Image { const gear = this.add.image(0, 0, key); return gear.setScale(diameter / Math.max(gear.width, gear.height)); }
   private gearSpecialIcon(operator: PuzzleOperator | null): { texture: string; frame: string } | undefined { return operator === "zero" ? { texture: "rdn-effect-actions", frame: "reset-zero" } : operator === "divide2" ? { texture: "rdn-effect-actions", frame: "divide-2" } : operator === "divide3" ? { texture: "rdn-effect-actions", frame: "divide-3" } : operator === "invert" ? { texture: "rdn-effects", frame: "effect-inverter" } : operator === "skip" ? { texture: "rdn-effect-actions", frame: "skip-flow" } : undefined; }
+  /** The preview cluster follows its gem while the wheel turns, with all labels kept upright. */
+  private addQueuePreview(gearX: number, gearY: number, current: { x: number; y: number }, mainRadius: number, operator: PuzzleOperator, index: number, visualSet: number, elementalAffinity: ElementalAffinity | null, offset: RdnQueuePreviewOffset, previewIndex: number): void {
+    const distanceFromCenter = Math.hypot(current.x, current.y);
+    const radialX = current.x / distanceFromCenter;
+    const radialY = current.y / distanceFromCenter;
+    const localX = current.x - radialX * mainRadius * offset.inwardDistance - radialY * mainRadius * offset.tangentialDistance;
+    const localY = current.y - radialY * mainRadius * offset.inwardDistance + radialX * mainRadius * offset.tangentialDistance;
+    const radius = mainRadius * offset.sizeScale;
+    const icon = this.gearSpecialIcon(operator);
+    const sphere = icon
+      ? this.add.image(gearX + localX, gearY + localY, icon.texture, icon.frame).setDisplaySize(radius * 2.18, radius * 2.18)
+      : this.gem(gearX + localX, gearY + localY, radius, index, visualSet, false, false, elementalAffinity);
+    sphere.setDepth(previewIndex === 0 ? 3.2 : 3.1).setTint(RDN_QUEUE_PREVIEW_VISUAL.iconTint).setAlpha(previewIndex === 0 ? RDN_QUEUE_PREVIEW_VISUAL.firstAlpha : RDN_QUEUE_PREVIEW_VISUAL.secondAlpha);
+    const fontSize = Math.max(12, radius * 2.18 * .8);
+    const text = icon ? undefined : this.sphereLabel(gearX + localX, gearY + localY, formatOperator(operator), radius, 0xffffff, fontSize, .9).setDepth(previewIndex === 0 ? 3.4 : 3.3).setAlpha(previewIndex === 0 ? RDN_QUEUE_PREVIEW_VISUAL.firstLabelAlpha : RDN_QUEUE_PREVIEW_VISUAL.secondLabelAlpha);
+    this.queuePreviewSlots.push({ sphere, text, localX, localY });
+    this.queueAnimationSlots.push({ index, stage: previewIndex === 0 ? 1 : 2, sphere, text, localX, localY, radius, fontSize, reservedWidthRatio: .9, elementalAffinity, visualSet });
+  }
+  /** One short cascade per advanced queue: smallest preview, first preview, active gem. */
+  private playQueueTransitions(): void {
+    if (!this.pendingQueueTransitions.size) return;
+    const transitions = new Map(this.pendingQueueTransitions);
+    this.pendingQueueTransitions.clear();
+    if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+
+    const visual = RDN_QUEUE_PREVIEW_VISUAL;
+    const duration = visual.fadeOutMs + visual.fadeInMs;
+    for (const slot of this.queueAnimationSlots) {
+      const oldValue = transitions.get(slot.index)?.[slot.stage];
+      if (oldValue === undefined) continue;
+
+      const x = slot.sphere.x;
+      const y = slot.sphere.y;
+      const oldIcon = this.gearSpecialIcon(oldValue);
+      const oldSphere = oldIcon
+        ? this.add.image(x, y, oldIcon.texture, oldIcon.frame).setDisplaySize(slot.radius * 2.18, slot.radius * 2.18)
+        : this.gem(x, y, slot.radius, slot.index, slot.visualSet, false, false, this.model ? this.gearOperatorElement(this.model.level, this.model.state, slot.index, slot.stage - 1) : slot.elementalAffinity);
+      const sphereAlpha = slot.sphere.alpha;
+      const labelAlpha = slot.text?.alpha ?? 0;
+      oldSphere.setDepth(slot.sphere.depth + .15).setAlpha(sphereAlpha);
+      if (slot.stage !== 0) oldSphere.setTint(visual.iconTint);
+      const oldText = oldIcon ? undefined : this.sphereLabel(x, y, formatOperator(oldValue), slot.radius, 0xffffff, slot.fontSize, slot.reservedWidthRatio).setDepth((slot.text?.depth ?? slot.sphere.depth) + .15).setAlpha(labelAlpha);
+      const ghost = { sphere: oldSphere, text: oldText, localX: slot.localX, localY: slot.localY };
+      this.queueTransitionGhosts.push(ghost);
+
+      const oldSphereScaleX = oldSphere.scaleX;
+      const oldSphereScaleY = oldSphere.scaleY;
+      const oldTextScaleX = oldText?.scaleX ?? 1;
+      const oldTextScaleY = oldText?.scaleY ?? 1;
+      const newSphereScaleX = slot.sphere.scaleX;
+      const newSphereScaleY = slot.sphere.scaleY;
+      const newTextScaleX = slot.text?.scaleX ?? 1;
+      const newTextScaleY = slot.text?.scaleY ?? 1;
+      slot.sphere.setAlpha(0).setScale(newSphereScaleX * visual.popInScale, newSphereScaleY * visual.popInScale);
+      slot.text?.setAlpha(0).setScale(newTextScaleX * visual.popInScale, newTextScaleY * visual.popInScale);
+
+      const progress = { elapsed: 0 };
+      const tween = this.tweens.add({ targets: progress, elapsed: duration, duration, delay: (2 - slot.stage) * visual.stageDelayMs, ease: "Linear", onUpdate: () => {
+        const out = Math.min(1, progress.elapsed / visual.fadeOutMs);
+        const popOut = 1 + (visual.popOutScale - 1) * out;
+        oldSphere.setAlpha(sphereAlpha * (1 - out)).setScale(oldSphereScaleX * popOut, oldSphereScaleY * popOut);
+        oldText?.setAlpha(labelAlpha * (1 - out)).setScale(oldTextScaleX * popOut, oldTextScaleY * popOut);
+        const incoming = Math.max(0, Math.min(1, (progress.elapsed - visual.fadeOutMs) / visual.fadeInMs));
+        const popIn = visual.popInScale + (1 - visual.popInScale) * incoming;
+        slot.sphere.setAlpha(sphereAlpha * incoming).setScale(newSphereScaleX * popIn, newSphereScaleY * popIn);
+        slot.text?.setAlpha(labelAlpha * incoming).setScale(newTextScaleX * popIn, newTextScaleY * popIn);
+      }, onComplete: () => {
+        oldSphere.destroy();
+        oldText?.destroy();
+        const ghostIndex = this.queueTransitionGhosts.indexOf(ghost);
+        if (ghostIndex >= 0) this.queueTransitionGhosts.splice(ghostIndex, 1);
+        slot.sphere.setAlpha(sphereAlpha).setScale(newSphereScaleX, newSphereScaleY);
+        slot.text?.setAlpha(labelAlpha).setScale(newTextScaleX, newTextScaleY);
+      } });
+      this.queueTransitionTweens.push(tween);
+    }
+  }
   private outerSlotPoint(cx: number, cy: number, boardRadius: number, index: number, total: number, angleOffset: number, visualSet: number): { x: number; y: number } { return this.calibratedSlotPoint(cx, cy, boardRadius, this.layout.outerSlots.radius, index, total, angleOffset, visualSet, "outerSlots"); }
   private innerSlotPoint(cx: number, cy: number, gearRadius: number, index: number, total: number, angleOffset: number, visualSet: number): { x: number; y: number } { return this.calibratedSlotPoint(cx, cy, gearRadius, this.layout.innerSlots.radius, index, total, angleOffset, visualSet, "innerSlots"); }
   private calibratedSlotPoint(cx: number, cy: number, parentRadius: number, baseRadius: number, index: number, total: number, angleOffset: number, visualSet: number, group: "outerSlots" | "innerSlots"): { x: number; y: number } { const offset = getRdnGemSlotOffset(this.layout.positions, visualSet, group, index); return this.point(cx, cy, parentRadius * (baseRadius + offset.radialOffset), index, total, angleOffset + offset.angularOffset); }
   private point(cx: number, cy: number, radius: number, index: number, total: number, angleOffset = 0): { x: number; y: number } { const a = -Math.PI / 2 + angleOffset * Math.PI / 180 + index * Math.PI * 2 / total; return { x: cx + Math.cos(a) * radius, y: cy + Math.sin(a) * radius }; }
-  private gearOperatorElement(level: LevelDefinition, state: PuzzleState, index: number): ElementalAffinity | null { return level.variant === "persistent" ? level.innerElements?.[index] ?? null : level.queueElements?.[index]?.[state.queueCursors[index]] ?? null; }
+  private gearOperatorElement(level: LevelDefinition, state: PuzzleState, index: number, offset = 0): ElementalAffinity | null {
+    if (level.variant === "loader") return level.queueElements?.[index]?.[state.queueCursors[index] + offset] ?? null;
+    const queueElements = level.circularQueueElements?.[index];
+    if (queueElements?.length) return queueElements[((state.queueCursors[index] + offset) % queueElements.length + queueElements.length) % queueElements.length] ?? null;
+    return level.innerElements?.[index] ?? null;
+  }
   private gem(x: number, y: number, radius: number, _index: number, visualSet: number, off: boolean, special = false, elementalAffinity: ElementalAffinity | null = null): Phaser.GameObjects.Image { const theme = GEM_THEME_CONFIG[visualSet as 1 | 2 | 3]; const frame = special ? "gem-sphere-purple" : elementalAffinity === "fire" ? "gem-sphere-red" : elementalAffinity === "ice" ? "gem-sphere-blue" : theme.frame; const gem = this.add.image(x, y, "rdn-gems", frame).setDisplaySize(radius * 2.18, radius * 2.18); return off ? gem.setTint(0x858585).setAlpha(.78) : gem.setTint(elementalAffinity ? 0xffffff : theme.tint); }
   private sphere(x: number, y: number, radius: number, value: number, off: boolean, index: number, visualSet: number, fontSize: number, reservedWidthRatio: number): { gem: Phaser.GameObjects.Image; text: Phaser.GameObjects.Text } { const gem = this.gem(x, y, radius, index, visualSet, off).setDepth(6); const text = this.sphereLabel(x, y, off ? "0" : format(value), radius, off ? 0xe6e6e6 : 0xffffff, fontSize, reservedWidthRatio).setDepth(7); return { gem, text }; }
   /** Every gem reserves -99, so signed one- and two-digit values share a stable visual scale. */
@@ -918,12 +1048,13 @@ export class RdnPhaserScene extends Phaser.Scene {
   /** Gear slots carry operators, so their information must never be confused with ring targets. */
   private gearGemInfoDialog(cx: number, cy: number, model: RdnSceneModel, index: number): void {
     const depth = 20;
-    const queued = model.level.variant === "loader" ? model.queueStates[index]?.current ?? null : model.level.innerValues[index];
-    const consumed = typeof queued === "string" && model.state.consumedSpecialOperatorIndexes.includes(index);
+    const queue = model.queueStates[index];
+    const queued = queue ? queue.current : model.level.variant === "persistent" ? model.level.innerValues[index] : null;
+    const consumed = typeof queued === "string" && queue?.refillRule !== "circular" && model.state.consumedSpecialOperatorIndexes.includes(index);
     const operator = consumed ? null : queued;
     const special = typeof operator === "string";
-    const elementalAffinity = typeof operator === "number" ? this.gearOperatorElement(model.level, model.state, index) : null;
-    const presentation = this.gearOperatorPresentation(operator, elementalAffinity);
+    const elementalAffinity = this.gearOperatorElement(model.level, model.state, index);
+    const presentation = this.gearOperatorPresentation(operator, elementalAffinity, queue?.refillRule === "circular");
     const specialIcon = this.gearSpecialIcon(operator);
     this.add.image(cx, cy, this.infoPanelTexture(model)).setDisplaySize(342, 330).setDepth(depth).setInteractive();
     this.label(cx, cy - 126, "OPERATORE INGRANAGGIO", 16, 0x9cf5ff).setDepth(depth + 2);
@@ -936,14 +1067,29 @@ export class RdnPhaserScene extends Phaser.Scene {
     this.label(cx - 72, cy - 88, presentation.title, 17, presentation.color).setOrigin(0, .5).setDepth(depth + 2);
     this.label(cx - 72, cy - 62, operator === null ? "ESAURITO" : special ? "OPERATORE SPECIALE" : elementalAffinity ? `OPERATORE ELEMENTALE · ${elementalAffinity.toUpperCase()}` : "OPERATORE NUMERICO", 11, operator === null ? 0xd8d8d8 : special ? 0xdca8ff : presentation.color).setOrigin(0, .5).setDepth(depth + 2);
     this.wrappedLabel(cx - 130, cy - 25, presentation.description, 260, 14, 0xe6dfc3, depth + 2);
+    if (queue?.refillRule === "circular") {
+      this.label(cx - 130, cy + 68, "PROSSIMI VALORI", 12, 0x9cf5ff).setOrigin(0, .5).setDepth(depth + 2);
+      queue.preview.slice(0, 2).forEach((value, previewIndex) => {
+        const x = cx - 74 + previewIndex * 138;
+        const radius = previewIndex === 0 ? 23 : 21;
+        const icon = this.gearSpecialIcon(value);
+        if (icon) this.add.image(x, cy + 112, icon.texture, icon.frame).setDisplaySize(radius * 2.18, radius * 2.18).setDepth(depth + 2);
+        else {
+          this.gem(x, cy + 112, radius, index, this.visualSet(model), false, false, this.gearOperatorElement(model.level, model.state, index, previewIndex + 1)).setDepth(depth + 2);
+          this.sphereLabel(x, cy + 112, formatOperator(value), radius, 0xffffff, 25, .9).setDepth(depth + 3);
+        }
+        this.label(x + 35, cy + 112, `${previewIndex + 1}.`, 12, 0xe6dfc3).setDepth(depth + 3);
+      });
+    }
     this.button(cx + 145, cy - 137, "x", () => this.actions.closeInfo(), depth + 3);
   }
-  private gearOperatorPresentation(operator: PuzzleOperator | null, elementalAffinity: ElementalAffinity | null = null): { title: string; description: string; color: number } {
-    if (operator === "divide2") return { title: "DIVIDI PER 2", description: "Divide per 2 il valore del bersaglio allineato. Si attiva solo sui numeri pari diversi da zero e si consuma dopo l'uso.", color: 0xdca8ff };
-    if (operator === "divide3") return { title: "DIVIDI PER 3", description: "Divide per 3 il valore del bersaglio allineato. Si attiva solo sui multipli di 3 diversi da zero e si consuma dopo l'uso.", color: 0xdca8ff };
-    if (operator === "zero") return { title: "AZZERAMENTO", description: "Porta a zero il bersaglio allineato. È un operatore speciale monouso.", color: 0xffcf75 };
-    if (operator === "invert") return { title: "INVERTITORE", description: "Inverte il segno del valore del bersaglio allineato. È un operatore speciale monouso.", color: 0xc890ff };
-    if (operator === "skip") return { title: "SALTA FLUSSO", description: "Non modifica il bersaglio allineato e consuma questo operatore speciale.", color: 0x9cf5ff };
+  private gearOperatorPresentation(operator: PuzzleOperator | null, elementalAffinity: ElementalAffinity | null = null, circular = false): { title: string; description: string; color: number } {
+    const afterUse = circular ? "Dopo l'uso torna in fondo alla coda." : "Si consuma dopo l'uso.";
+    if (operator === "divide2") return { title: "DIVIDI PER 2", description: `Divide per 2 il valore del bersaglio allineato. Si attiva solo sui numeri pari diversi da zero. ${afterUse}`, color: 0xdca8ff };
+    if (operator === "divide3") return { title: "DIVIDI PER 3", description: `Divide per 3 il valore del bersaglio allineato. Si attiva solo sui multipli di 3 diversi da zero. ${afterUse}`, color: 0xdca8ff };
+    if (operator === "zero") return { title: "AZZERAMENTO", description: `Porta a zero il bersaglio allineato. ${afterUse}`, color: 0xffcf75 };
+    if (operator === "invert") return { title: "INVERTITORE", description: `Inverte il segno del valore del bersaglio allineato. ${afterUse}`, color: 0xc890ff };
+    if (operator === "skip") return { title: "SALTA FLUSSO", description: `Non modifica il bersaglio allineato. ${afterUse}`, color: 0x9cf5ff };
     if (operator === null) return { title: "NESSUN OPERATORE", description: "Questo slot dell'ingranaggio è stato consumato oppure non contiene più un operatore disponibile.", color: 0xd8d8d8 };
     if (elementalAffinity === "fire") return { title: `OPERATORE FUOCO ${formatOperator(operator)}`, description: `Applica ${formatOperator(operator)} al bersaglio. Attraversa i muri di ghiaccio senza consumarli, ma viene fermato dai muri di fuoco.`, color: 0xff6558 };
     if (elementalAffinity === "ice") return { title: `OPERATORE GHIACCIO ${formatOperator(operator)}`, description: `Applica ${formatOperator(operator)} al bersaglio. Attraversa i muri di fuoco senza consumarli, ma viene fermato dai muri di ghiaccio.`, color: 0x8cecff };
@@ -1032,7 +1178,7 @@ export class RdnPhaserScene extends Phaser.Scene {
   }
   private wrappedLabel(x: number, y: number, value: string, width: number, size: number, color: number, depth: number): Phaser.GameObjects.Text { return this.add.text(x, y, value, { fontFamily: "Arial", fontSize: `${size}px`, color: `#${color.toString(16).padStart(6, "0")}`, fontStyle: "bold", stroke: "#111814", strokeThickness: 1, lineSpacing: 3, wordWrap: { width } }).setOrigin(0, 0).setDepth(depth); }
   private operationFeedback(reason: AlignmentPreview["rejectedReason"]): string { return reason === "DIVIDE_BY_TWO_REQUIRES_NON_ZERO_EVEN_INTEGER" ? "DIV2 richiede un valore pari diverso da zero" : reason === "DIVIDE_BY_TWO_CONSUMED" ? "DIV2 gia usato" : reason === "DIVIDE_BY_THREE_REQUIRES_NON_ZERO_MULTIPLE_OF_THREE" ? "DIV3 richiede un multiplo di 3 diverso da zero" : reason === "DIVIDE_BY_THREE_CONSUMED" ? "DIV3 gia usato" : reason === "SPECIAL_OPERATOR_CONSUMED" ? "Operatore speciale gia usato" : reason === "RESULT_OUT_OF_RANGE" ? "Mossa fuori intervallo" : reason === "CHAIN_LOCKED" ? "Gemma incatenata: risolvi prima l'origine" : "Mossa non disponibile"; }
-  private freeInfoDialog(cx: number, cy: number, settings: NonNullable<RdnSceneModel["freeSettings"]>): void { const depth = 20; this.add.image(cx, cy, `rdn-info-panel-set${settings.theme}`).setDisplaySize(330, 262).setDepth(depth).setInteractive(); this.label(cx, cy - 96, "INFO FREE", 18, 0xf8dc8b).setDepth(depth + 1); this.label(cx, cy - 55, `Difficolta: ${settings.difficulty}`, 15, 0xffdf70).setDepth(depth + 1); this.label(cx, cy - 26, `Gemme operative: ${settings.slotCount}`, 15, 0xffdf70).setDepth(depth + 1); this.label(cx, cy + 3, `Effetti: ${settings.effectsEnabled ? "ATTIVI" : "DISATTIVATI"}`, 14, settings.effectsEnabled ? 0x9df3a8 : 0xe6dfc3).setDepth(depth + 1); this.label(cx, cy + 33, "Partite illimitate", 13, 0xe6dfc3).setDepth(depth + 1); this.label(cx, cy + 58, "Nessuna vita o penalita", 13, 0xe6dfc3).setDepth(depth + 1); this.button(cx + 140, cy - 103, "x", () => this.actions.closeInfo(), depth + 3); }
+  private freeInfoDialog(cx: number, cy: number, model: RdnSceneModel): void { const settings = model.freeSettings!; const depth = 20; this.add.image(cx, cy, this.infoPanelTexture(model)).setDisplaySize(330, 262).setDepth(depth).setInteractive(); this.label(cx, cy - 96, "INFO FREE", 18, 0xf8dc8b).setDepth(depth + 1); this.label(cx, cy - 55, `Difficolta: ${settings.difficulty}`, 15, 0xffdf70).setDepth(depth + 1); this.label(cx, cy - 26, `Gemme operative: ${settings.slotCount}`, 15, 0xffdf70).setDepth(depth + 1); this.label(cx, cy + 3, `Effetti: ${settings.effectsEnabled ? "ATTIVI" : "DISATTIVATI"}`, 14, settings.effectsEnabled ? 0x9df3a8 : 0xe6dfc3).setDepth(depth + 1); this.label(cx, cy + 33, "Partite illimitate", 13, 0xe6dfc3).setDepth(depth + 1); this.label(cx, cy + 58, "Nessuna vita o penalita", 13, 0xe6dfc3).setDepth(depth + 1); this.button(cx + 140, cy - 103, "x", () => this.actions.closeInfo(), depth + 3); }
   private label(x: number, y: number, value: string, size: number, color: number, digital = false): Phaser.GameObjects.Text { return this.add.text(x, y, value, { fontFamily: digital ? "Arial, Helvetica, sans-serif" : "Arial", fontSize: `${size}px`, color: `#${color.toString(16).padStart(6, "0")}`, fontStyle: "bold", stroke: "#111814", strokeThickness: Math.max(2, Math.round(size * .14)) }).setOrigin(.5); }
   private button(x: number, y: number, value: string, action: () => void, depth = 0): void { const button = this.add.circle(x, y, 24, 0x3b2b19).setDepth(depth).setInteractive(); button.on("pointerdown", () => { if (value === "x") { this.closeInfoFromPointer(); return; } action(); }); const frame = UI_ICON_BY_BUTTON_LABEL[value]; if (frame) this.add.image(x, y, "rdn-ui-icons", frame).setDisplaySize(48, 48).setDepth(depth + 1); else this.label(x, y, value, 24, 0xffe3a0).setDepth(depth + 1); }
   private actionIcon(x: number, y: number, size: number, frame: string, depth = 0): Phaser.GameObjects.Image { return this.add.image(x, y, "rdn-actions", frame).setDisplaySize(size, size).setDepth(depth); }
@@ -1245,9 +1391,15 @@ export class RdnPhaserScene extends Phaser.Scene {
       const consumed = (operator: "divide2" | "divide3") => model.state.consumedSpecialOperatorIndexes.filter((index) => model.level.variant === "persistent" && model.level.innerValues[index] === operator).length;
       const policy = getPuzzleScorePolicy(model.level);
       this.label(cx, cy - 145, "RISORSE ADVENTURE", 18, 0xf8dc8b).setDepth(depth + 1);
-      this.label(cx, cy - 115, "Operatori numerici: fissi e infiniti", 13, 0xe6dfc3).setDepth(depth + 1);
-      this.label(cx, cy - 90, `DIV2: ${Math.max(0, div2 - consumed("divide2"))}/${div2} monouso`, 14, 0xffdf70).setDepth(depth + 1);
-      if (div3 > 0) this.label(cx, cy - 62, `DIV3: ${Math.max(0, div3 - consumed("divide3"))}/${div3} monouso`, 14, 0xffdf70).setDepth(depth + 1);
+      if (model.level.circularQueues) {
+        this.label(cx, cy - 115, "Ogni posizione ha una coda circolare", 13, 0xe6dfc3).setDepth(depth + 1);
+        this.label(cx, cy - 90, "Dopo l'uso, ogni operatore torna in fondo", 12, 0xffdf70).setDepth(depth + 1);
+        this.label(cx, cy - 62, "Tocca una gemma interna per i prossimi valori", 11, 0xffdf70).setDepth(depth + 1);
+      } else {
+        this.label(cx, cy - 115, "Operatori numerici: fissi e infiniti", 13, 0xe6dfc3).setDepth(depth + 1);
+        this.label(cx, cy - 90, `DIV2: ${Math.max(0, div2 - consumed("divide2"))}/${div2} monouso`, 14, 0xffdf70).setDepth(depth + 1);
+        if (div3 > 0) this.label(cx, cy - 62, `DIV3: ${Math.max(0, div3 - consumed("divide3"))}/${div3} monouso`, 14, 0xffdf70).setDepth(depth + 1);
+      }
       /* Legacy compact star summary; replaced by the three threshold lines below.
       this.label(cx, cy + 15, `STELLE: ★★★ ${policy.perfectImpulses} · ★★ ${policy.twoStarImpulseLimit} impulsi`, 11, 0xffdf70).setDepth(depth + 1);
       this.label(cx, cy + 42, "Obiettivo: tutte le gemme a zero", 12, 0xe6dfc3).setDepth(depth + 1);
@@ -1279,7 +1431,6 @@ export class RdnPhaserScene extends Phaser.Scene {
     const depth = 20;
     const height = 470;
     const audio = model.audio;
-    const activePack = audio.packs.find((pack) => pack.id === audio.activePackId)?.label ?? "—";
     this.add.image(cx, cy, this.infoPanelTexture(model)).setDisplaySize(390, height).setDepth(depth).setInteractive();
     this.label(cx, cy - height / 2 + 39, "CONFIGURAZIONI", 18, 0xf8dc8b).setDepth(depth + 1);
     this.button(cx + 166, cy - height / 2 + 31, "X", () => this.actions.closeSettings(), depth + 3);
@@ -1288,10 +1439,12 @@ export class RdnPhaserScene extends Phaser.Scene {
     this.settingsVolumeRow(cx, cy - 124, "MUSICA", audio.musicVolume, audio.musicMuted, () => this.actions.adjustMusicVolume(-.1), () => this.actions.adjustMusicVolume(.1), () => this.actions.toggleMusicMute(), depth);
     this.settingsVolumeRow(cx, cy - 72, "EFFETTI", audio.sfxVolume, audio.sfxMuted, () => this.actions.adjustSfxVolume(-.1), () => this.actions.adjustSfxVolume(.1), () => this.actions.toggleSfxMute(), depth);
 
-    this.label(cx, cy - 17, "SET AUDIO", 12, 0xf8dc8b).setDepth(depth + 1);
-    this.button(cx - 142, cy + 18, "‹", () => this.actions.shiftAudioPack(-1), depth + 2);
-    this.label(cx, cy + 18, activePack.toUpperCase(), 14, 0xe6dfc3).setDepth(depth + 2);
-    this.button(cx + 142, cy + 18, "›", () => this.actions.shiftAudioPack(1), depth + 2);
+    this.label(cx, cy - 24, "SET AUDIO · SELEZIONE NELLE IMPOSTAZIONI", 11, 0xf8dc8b).setDepth(depth + 1);
+    audio.packs.forEach((pack, index) => {
+      const selected = pack.id === audio.activePackId;
+      const label = `${selected ? "✓ " : ""}${pack.label.toUpperCase()}${pack.owned ? "" : " · BLOCCATO"}`;
+      this.label(cx, cy - 2 + index * 19, label, 11, selected ? 0xffe493 : pack.owned ? 0xe6dfc3 : 0x9b9b9b).setDepth(depth + 2);
+    });
 
     this.add.rectangle(cx, cy + 65, 292, 1, 0xd6af58, .55).setDepth(depth + 1);
     this.label(cx, cy + 97, "LIVELLO", 13, 0xffdf70).setDepth(depth + 1);

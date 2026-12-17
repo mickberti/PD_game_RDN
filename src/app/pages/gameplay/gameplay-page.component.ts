@@ -28,6 +28,7 @@ import { RDN_LEVEL_COIN_REWARDS, rdnCoinsForStars } from "../../core/game/phaser
 import { RdnRewardedAdService } from "../../core/services/gameplay/rdn-rewarded-ad.service";
 import { StatisticType } from "../../core/models/remote/progress.models";
 import { AudioService } from "../../core/audio/audio.service";
+import { audioCosmeticId, ownsCosmetic, selectedVisualSet } from "../../core/models/cosmetics.config";
 import { MODE_AUDIO_CONFIG } from "../../core/audio/audio.config";
 import { AudioCue } from "../../core/audio/audio.models";
 
@@ -36,8 +37,10 @@ import { AudioCue } from "../../core/audio/audio.models";
   standalone: true,
   imports: [IonContent],
   template: `<ion-content [fullscreen]="true" [scrollY]="false"
-    ><div #gameHost class="rnd-phaser-host" [class.game-blocked]="resumePrompt()"></div>
-    @if (resumePrompt()) {
+    ><div #gameHost class="rnd-phaser-host" [class.game-blocked]="resumePrompt() || loadingPuzzle()"></div>
+    @if (loadingPuzzle()) {
+      <div class="saved-run-backdrop"><section class="saved-run-panel" role="status"><h2>Caricamento livello...</h2></section></div>
+    } @else if (resumePrompt()) {
       <div class="saved-run-backdrop" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (click)="$event.stopPropagation()">
         <section class="saved-run-panel" role="dialog" aria-modal="true" aria-labelledby="saved-run-title" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()">
           <span class="saved-run-eyebrow">PARTITA SALVATA</span>
@@ -117,6 +120,7 @@ export class GameplayPageComponent implements AfterViewInit {
   private readonly selectedGearGemIndex = signal<number | null>(null);
   private readonly selectedLinkEffectId = signal<string | null>(null);
   readonly resumePrompt = signal(false);
+  readonly loadingPuzzle = signal(true);
   private readonly actionInstances = signal<RdnActionInstance[]>([]);
   constructor() {
     this.loadSessionPuzzle(this.session);
@@ -127,6 +131,10 @@ export class GameplayPageComponent implements AfterViewInit {
       const nextSession = this.gameplaySession.activeSession();
       if (this.sameSession(nextSession, this.session)) return;
       this.session = nextSession;
+      this.resumePrompt.set(false);
+      this.stopTimeAttackTimer();
+      this.timeRemaining.set(null);
+      this.timeRemainingMs.set(null);
       this.loadSessionPuzzle(nextSession);
       this.resetActionInstances();
       this.stopOutcomeAudio();
@@ -134,7 +142,6 @@ export class GameplayPageComponent implements AfterViewInit {
       this.levelReward.set(null);
       this.showInfo.set(false);
       this.showSettings.set(false);
-      this.resetTimeAttackTimer();
       this.playModeMusic();
     }, { injector: this.injector });
     this.destroyRef.onDestroy(() => {
@@ -166,7 +173,6 @@ export class GameplayPageComponent implements AfterViewInit {
       toggleSfxMute: () => this.audio.toggleSfxMute(),
       adjustMusicVolume: (delta) => this.audio.setMusicVolume(this.audio.musicVolume() + delta),
       adjustSfxVolume: (delta) => this.audio.setSfxVolume(this.audio.sfxVolume() + delta),
-      shiftAudioPack: (direction) => this.shiftAudioPack(direction),
       dismissTutorial: (id) => this.effectTutorial.markSeen(id),
       gemInfo: (index, source = "ring") => { this.showInfo.set(false); this.selectedLinkEffectId.set(null); this.selectedGemIndex.set(source === "ring" ? index : null); this.selectedGearGemIndex.set(source === "gear" ? index : null); },
       linkInfo: (effectId) => { this.showInfo.set(false); this.selectedGemIndex.set(null); this.selectedGearGemIndex.set(null); this.selectedLinkEffectId.set(effectId); },
@@ -204,7 +210,8 @@ export class GameplayPageComponent implements AfterViewInit {
           queueStates: this.puzzle.queueStates(),
           actions: this.session.variant === "effect-playground" ? [] : this.actionInstances().map((instance) => ({ id: instance.id, icon: RDN_ACTION_CATALOG[instance.id].icon, label: RDN_ACTION_CATALOG[instance.id].label, description: RDN_ACTION_CATALOG[instance.id].description, charges: instance.charges, disabled: instance.charges <= 0 })),
           modeLabel: this.session.variant === "effect-playground" ? "EFFECT PLAYGROUND" : this.session.variant === "free" ? "FREE" : this.session.variant === "time-attack" ? "TIME ATTACK" : "AVVENTURA",
-          freeSettings: this.session.variant === "free" ? { difficulty: this.gameplaySession.getLaunchOverrides()?.freeDifficulty ?? "EASY", slotCount: this.gameplaySession.getLaunchOverrides()?.freeSlotCount ?? 4, effectsEnabled: this.gameplaySession.getLaunchOverrides()?.freeEffectsEnabled ?? false, theme: this.gameplaySession.getLaunchOverrides()?.freeTheme ?? 3 } : undefined,
+          visualSet: selectedVisualSet(this.state.progress()),
+          freeSettings: this.session.variant === "free" ? { difficulty: this.gameplaySession.getLaunchOverrides()?.freeDifficulty ?? "EASY", slotCount: this.gameplaySession.getLaunchOverrides()?.freeSlotCount ?? 4, effectsEnabled: this.gameplaySession.getLaunchOverrides()?.freeEffectsEnabled ?? false } : undefined,
           playground: this.session.variant === "effect-playground" ? { group: this.playground.groupLabel(), groupIndex: this.playground.groupIndex(), groupTotal: this.playground.groupTotal, scenario: this.playground.scenario(), index: this.playground.index(), total: this.playground.total(), lines: [`Valori: ${this.puzzle.state().outerValues.join(", ")}`, `Eventi: ${this.puzzle.state().lastEffectEvents?.length ?? 0}`] } : undefined,
           tutorial: this.session.variant === "effect-playground" ? null : this.effectTutorial.tutorialForLevel(this.puzzle.level()),
           selectedGemIndex: this.selectedGemIndex(),
@@ -223,14 +230,13 @@ export class GameplayPageComponent implements AfterViewInit {
             musicVolume: this.audio.musicVolume(),
             sfxVolume: this.audio.sfxVolume(),
             activePackId: this.audio.activeAudioPack(),
-            packs: this.audio.audioPacks,
+            packs: this.audio.audioPacks.map((pack) => ({ id: pack.id, label: pack.label, owned: ownsCosmetic(this.state.progress(), audioCosmeticId(pack.id)) })),
           },
         };
         this.scene?.setModel(model);
       },
       { injector: this.injector },
     );
-    this.resetTimeAttackTimer();
     this.playModeMusic();
   }
   ionViewDidEnter(): void {
@@ -309,7 +315,9 @@ export class GameplayPageComponent implements AfterViewInit {
     if (this.session.variant === "effect-playground") { this.changePlaygroundScenario(1); return; }
     if (this.session.variant === "free") {
       const overrides = this.gameplaySession.getLaunchOverrides();
-      this.puzzle.load("free", 1, overrides?.freeDifficulty ?? "EASY", Math.floor(Math.random() * 0x7fffffff), overrides?.freeSlotCount, overrides?.freeEffectSelections ?? overrides?.freeEffectsEnabled ?? false);
+      const seed = Math.floor(Math.random() * 0x7fffffff);
+      this.gameplaySession.updateLaunchOverrides({ ...overrides, freeSeed: seed });
+      void this.puzzle.load("free", 1, overrides?.freeDifficulty ?? "EASY", seed, overrides?.freeSlotCount, overrides?.freeEffectSelections ?? overrides?.freeEffectsEnabled ?? false);
       this.outcome.set(null); this.showInfo.set(false); this.levelReward.set(null); return;
     }
     this.puzzle.load(
@@ -457,15 +465,22 @@ export class GameplayPageComponent implements AfterViewInit {
     return this.puzzle.canBreakChains();
   }
   private async loadSessionPuzzle(session: GameplaySession): Promise<void> {
-    if (session.variant === "effect-playground") { this.puzzle.loadDebugLevel(this.playground.level()); return; }
+    this.loadingPuzzle.set(true);
+    if (session.variant === "effect-playground") { this.puzzle.loadDebugLevel(this.playground.level()); this.loadingPuzzle.set(false); return; }
     const overrides = this.gameplaySession.getLaunchOverrides();
-    await this.puzzle.load(session.variant, session.matchLevel, overrides?.freeDifficulty ?? "EASY", overrides?.freeSeed ?? 0, overrides?.freeSlotCount, overrides?.freeEffectSelections ?? overrides?.freeEffectsEnabled ?? false);
-    this.incrementStatistics({ gamesPlayed: 1 });
-    const levelId = this.puzzle.level().id;
-    if (this.puzzle.hasSavedRun(session.variant, levelId)) this.resumePrompt.set(true);
+    try {
+      await this.puzzle.load(session.variant, session.matchLevel, overrides?.freeDifficulty ?? "EASY", overrides?.freeSeed ?? 0, overrides?.freeSlotCount, overrides?.freeEffectSelections ?? overrides?.freeEffectsEnabled ?? false);
+      if (!this.sameSession(session, this.session)) return;
+      this.incrementStatistics({ gamesPlayed: 1 });
+      const levelId = this.puzzle.level().id;
+      if (this.puzzle.hasSavedRun(session.variant, levelId)) this.resumePrompt.set(true);
+      if (!this.resumePrompt()) this.resetTimeAttackTimer();
+    } finally {
+      if (this.sameSession(session, this.session)) this.loadingPuzzle.set(false);
+    }
   }
-  async continueSavedRun(): Promise<void> { this.resumePrompt.set(false); const overrides = this.gameplaySession.getLaunchOverrides(); await this.puzzle.restoreSavedRun(this.session.variant as "adventure" | "time-attack" | "free", this.session.matchLevel, overrides?.freeSeed, overrides?.freeSlotCount, overrides?.freeEffectSelections ?? overrides?.freeEffectsEnabled ?? false); this.resetTimeAttackTimer(); }
-  restartSavedRun(): void { this.resumePrompt.set(false); this.puzzle.clearSavedRun(this.session.variant as "adventure" | "time-attack" | "free"); this.puzzle.dispatch({ type: "RESTART" }); }
+  async continueSavedRun(): Promise<void> { const session = this.session; const overrides = this.gameplaySession.getLaunchOverrides(); this.loadingPuzzle.set(true); try { const restored = await this.puzzle.restoreSavedRun(session.variant as "adventure" | "time-attack" | "free", session.matchLevel, overrides?.freeSeed, overrides?.freeSlotCount, overrides?.freeEffectSelections ?? overrides?.freeEffectsEnabled ?? false); if (!restored || !this.sameSession(session, this.session)) return; this.resumePrompt.set(false); this.resetTimeAttackTimer(); } finally { if (this.sameSession(session, this.session)) this.loadingPuzzle.set(false); } }
+  restartSavedRun(): void { this.resumePrompt.set(false); this.puzzle.clearSavedRun(this.session.variant as "adventure" | "time-attack" | "free"); this.puzzle.dispatch({ type: "RESTART" }); this.resetTimeAttackTimer(); }
   private saveCurrentRun(): void { if (this.session.variant === "effect-playground") return; const overrides = this.gameplaySession.getLaunchOverrides(); this.puzzle.saveCurrentRun(this.session.variant as "adventure" | "time-attack" | "free", overrides?.freeSeed, overrides?.freeSlotCount); }
   private changePlaygroundScenario(direction: -1 | 1): void {
     if (this.session.variant !== "effect-playground") return;
@@ -515,13 +530,6 @@ export class GameplayPageComponent implements AfterViewInit {
       : this.session.variant === "time-attack" ? MODE_AUDIO_CONFIG.TIME_ATTACK.music
       : MODE_AUDIO_CONFIG.ADVENTURE.music;
     this.audio.playMusic(cue);
-  }
-  private shiftAudioPack(direction: -1 | 1): void {
-    const packs = this.audio.audioPacks;
-    if (!packs.length) return;
-    const currentIndex = packs.findIndex((pack) => pack.id === this.audio.activeAudioPack());
-    const index = currentIndex >= 0 ? currentIndex : 0;
-    this.audio.setAudioPack(packs[(index + direction + packs.length) % packs.length].id);
   }
   private playOutcomeAudio(outcome: "win" | "lose", perfect = false): void {
     this.stopOutcomeAudio();

@@ -48,6 +48,55 @@ export interface RdnGemPlacementCalibration {
   innerSlots: RdnGemSlotOffset[];
 }
 
+/** Preview centers move inward from their active gear gem. */
+export interface RdnQueuePreviewOffset {
+  /** Distance toward the gear center, measured in active gem radii. */
+  inwardDistance: number;
+  /** Sideways displacement, measured in active gem radii; positive follows clockwise rotation. */
+  tangentialDistance: number;
+  /** Diameter relative to the active gem diameter. */
+  sizeScale: number;
+}
+
+export interface RdnQueuePreviewPlacementCalibration {
+  first: RdnQueuePreviewOffset;
+  second: RdnQueuePreviewOffset;
+}
+
+/** Each position and visual set can override either preview independently. */
+const defaultQueuePreviewCalibration = (positions: number): RdnQueuePreviewPlacementCalibration[] =>
+  Array.from({ length: positions }, () => ({
+    first: { inwardDistance: 1.25, tangentialDistance: -0.9, sizeScale: 0.64 },
+    second: { inwardDistance: 1.85, tangentialDistance: 0.08, sizeScale: 0.52 },
+  }));
+
+export const RDN_QUEUE_PREVIEW_PLACEMENT_CALIBRATIONS: Record<RdnBoardLayout["positions"], Record<RdnVisualSet, RdnQueuePreviewPlacementCalibration[]>> = {
+  4: { 1: defaultQueuePreviewCalibration(4), 2: defaultQueuePreviewCalibration(4), 3: defaultQueuePreviewCalibration(4) },
+  5: { 1: defaultQueuePreviewCalibration(5), 2: defaultQueuePreviewCalibration(5), 3: defaultQueuePreviewCalibration(5) },
+  6: { 1: defaultQueuePreviewCalibration(6), 2: defaultQueuePreviewCalibration(6), 3: defaultQueuePreviewCalibration(6) },
+  7: { 1: defaultQueuePreviewCalibration(7), 2: defaultQueuePreviewCalibration(7), 3: defaultQueuePreviewCalibration(7) },
+  8: { 1: defaultQueuePreviewCalibration(8), 2: defaultQueuePreviewCalibration(8), 3: defaultQueuePreviewCalibration(8) },
+  9: { 1: defaultQueuePreviewCalibration(9), 2: defaultQueuePreviewCalibration(9), 3: defaultQueuePreviewCalibration(9) },
+  10: { 1: defaultQueuePreviewCalibration(10), 2: defaultQueuePreviewCalibration(10), 3: defaultQueuePreviewCalibration(10) },
+};
+
+export const getRdnQueuePreviewPlacementCalibration = (positions: number, visualSet: number, index: number): RdnQueuePreviewPlacementCalibration =>
+  RDN_QUEUE_PREVIEW_PLACEMENT_CALIBRATIONS[positions as RdnBoardLayout["positions"]]?.[visualSet as RdnVisualSet]?.[index] ??
+  RDN_QUEUE_PREVIEW_PLACEMENT_CALIBRATIONS[6][1][0];
+
+export const RDN_QUEUE_PREVIEW_VISUAL = {
+  iconTint: 0xe0e0e0,
+  firstAlpha: 0.78,
+  secondAlpha: 0.68,
+  firstLabelAlpha: 0.9,
+  secondLabelAlpha: 0.82,
+  stageDelayMs: 55,
+  fadeOutMs: 65,
+  fadeInMs: 75,
+  popOutScale: 1.12,
+  popInScale: 0.82,
+} as const;
+
 export interface RdnRingThemeOffset {
   diameterOffset: number;
   widthScaleMultiplier: number;

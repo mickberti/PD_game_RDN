@@ -14,6 +14,7 @@ import {
   RdnActionId,
 } from "../../core/game/phaser/config/rdn-actions.config";
 import { GameStateService } from "../../core/services/state/game-state.service";
+import { COSMETIC_ITEMS, CosmeticId, ownsCosmetic } from "../../core/models/cosmetics.config";
 import { UiSpriteComponent } from "../../shared/basic/ui-sprite.component";
 import { UIPanelComponent } from "../../shared/basic/ui-panel.component";
 import { UIBottomNavComponent } from "../../shared/components/ui-bottom-nav.component";
@@ -36,10 +37,25 @@ import { UIHeaderComponent } from "../../shared/components/ui-header.component";
   template: `<ion-header
       ><ion-toolbar
         ><ui-header
-          title="Inventario azioni"
+          title="Inventario"
           backPath="/hub" /></ion-toolbar></ion-header
     ><ion-content
       ><main class="screen action-page">
+        <section class="owned-cosmetics" aria-labelledby="owned-cosmetics-title">
+          <h2 id="owned-cosmetics-title">Temi acquistati</h2>
+          @if (ownedCosmetics().length) {
+            <div class="owned-cosmetics__grid">
+              @for (cosmetic of ownedCosmetics(); track cosmetic.id) {
+                <article class="owned-cosmetics__item">
+                  @if (cosmetic.category === 'visual') { <img [src]="cosmetic.preview" alt="" /> }
+                  @else { <span class="owned-cosmetics__music" aria-hidden="true">♫</span> }
+                  <strong>{{ cosmetic.label }}</strong><small>ACQUISTATO</small>
+                </article>
+              }
+            </div>
+          } @else { <p>Nessun tema acquistato. Il set grafico 1 e Dark Classic sono disponibili gratuitamente.</p> }
+        </section>
+        <h2>Azioni di gioco</h2>
         <section class="action-grid">
           @for (action of actions(); track action.id) {
             <article
@@ -93,6 +109,15 @@ import { UIHeaderComponent } from "../../shared/components/ui-header.component";
         color: #ffdf70;
         font-weight: 800;
       }
+      .action-page h2 { margin: 16px 0 12px; color: #ffe8a0; font-size: 1.15rem; }
+      .owned-cosmetics { padding: 16px; border: 1px solid #c9a754; border-radius: 16px; background: linear-gradient(145deg, #102c31, #1f1b35); }
+      .owned-cosmetics h2 { margin: 0 0 12px; }
+      .owned-cosmetics p { color: #cbd9d5; font-size: .85rem; }
+      .owned-cosmetics__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .owned-cosmetics__item { display: grid; gap: 5px; place-items: center; padding: 10px; border: 1px solid #64868a; border-radius: 10px; background: #091b23; text-align: center; }
+      .owned-cosmetics__item img { width: 100%; height: 66px; object-fit: cover; border-radius: 6px; }
+      .owned-cosmetics__music { display: grid; place-items: center; width: 100%; height: 66px; color: #ffdc7f; background: radial-gradient(circle, #76532b, #192c3b); font-size: 2.7rem; }
+      .owned-cosmetics__item small { color: #e5c773; font-size: .68rem; }
       .action-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -195,6 +220,7 @@ import { UIHeaderComponent } from "../../shared/components/ui-header.component";
         .action-grid {
           grid-template-columns: 1fr;
         }
+        .owned-cosmetics__grid { grid-template-columns: 1fr; }
       }
     `,
   ],
@@ -204,10 +230,12 @@ export class InventoryPage {
   readonly actions = computed(() =>
     RDN_ACTION_IDS.map((id) => RDN_ACTION_CATALOG[id]),
   );
+  readonly ownedCosmetics = computed(() => COSMETIC_ITEMS.filter((item) => this.ownsCosmetic(item.id)));
   readonly selected = signal<RdnActionDefinition | null>(null);
   quantity(id: RdnActionId): number {
     return this.state.inventoryActions()[id] ?? 0;
   }
+  ownsCosmetic(id: CosmeticId): boolean { return ownsCosmetic(this.state.progress(), id); }
   open(action: RdnActionDefinition): void {
     this.selected.set(action);
   }

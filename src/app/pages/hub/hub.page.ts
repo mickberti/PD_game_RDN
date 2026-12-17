@@ -1,6 +1,7 @@
 import { CommonModule } from "@angular/common";
 import { Component, computed, inject, signal } from "@angular/core";
-import { IonContent, IonFooter, IonHeader, IonRange, IonToolbar } from "@ionic/angular/standalone";
+import { IonContent, IonFooter, IonHeader, IonIcon, IonRange, IonToolbar } from "@ionic/angular/standalone";
+import { saveOutline } from "ionicons/icons";
 import { ThemeService } from "../../core/services/app/theme/theme.service";
 import { UIHeaderComponent } from "src/app/shared/components/ui-header.component";
 import { UIBottomNavComponent } from "src/app/shared/components/ui-bottom-nav.component";
@@ -38,7 +39,7 @@ interface LevelPickerItem {
 @Component({
   selector: "app-hub",
   standalone: true,
-  imports: [IonHeader, IonToolbar, UIHeaderComponent, IonFooter, UIBottomNavComponent, IonContent, IonRange, CommonModule, UIFloatingPanelComponent, ModeBoxComponent, UIEventBoxComponent, UIEventDetailPopupComponent, UIButtonSpriteComponent],
+  imports: [IonHeader, IonToolbar, UIHeaderComponent, IonFooter, UIBottomNavComponent, IonContent, IonIcon, IonRange, CommonModule, UIFloatingPanelComponent, ModeBoxComponent, UIEventBoxComponent, UIEventDetailPopupComponent, UIButtonSpriteComponent],
   template: `
     <ion-header>
       <ion-toolbar>
@@ -56,7 +57,7 @@ interface LevelPickerItem {
         } @else if (connectionMessage()) {
           <p class="hub-connection-message" role="alert">{{ connectionMessage() }}</p>
         } @else if (state.hasPendingProgressSync()) {
-          <p class="hub-connection-message" role="status">Progressi sul dispositivo in attesa di sincronizzazione.</p>
+          <p class="hub-connection-message hub-connection-message--pending" role="status"><ion-icon [icon]="saveOutline" aria-hidden="true" />Progressi sul dispositivo in attesa di sincronizzazione.</p>
         }
         @if (showRecoveryConfirmation()) {
           <div class="level-picker-backdrop" role="presentation">
@@ -171,11 +172,6 @@ interface LevelPickerItem {
                 <ion-range class="free-picker__range" [min]="0" [max]="3" [step]="1" [snaps]="true" [ticks]="true" [value]="freeDifficultyIndex()" (ionChange)="onFreeDifficultyChange($event)" aria-label="Difficoltà"></ion-range>
                 <p class="free-picker__description">{{ freeDescription(freeDifficulty()) }}</p>
               </section>
-              <section class="free-picker__section" aria-labelledby="free-theme-label">
-                <div class="free-picker__heading"><span id="free-theme-label">TEMA GRAFICO</span><strong>SET {{ freeTheme() }}</strong></div>
-                <div class="free-picker__theme-labels" aria-hidden="true">@for (theme of freeThemes; track theme) { <span [class.free-picker__difficulty-label--selected]="freeTheme() === theme">SET {{ theme }}</span> }</div>
-                <ion-range class="free-picker__range" [min]="1" [max]="3" [step]="1" [snaps]="true" [ticks]="true" [value]="freeTheme()" (ionChange)="onFreeThemeChange($event)" aria-label="Tema grafico"></ion-range>
-              </section>
               <button type="button" class="free-picker__start" (click)="startFree(mode)">INIZIA PARTITA</button>
             </section>
           </div>
@@ -202,6 +198,8 @@ interface LevelPickerItem {
   styles: [`
     .hub-list { display: grid; gap: 18px; padding-bottom: 96px; }
     .hub-connection-message { margin: 12px 0; padding: 12px; border: 1px solid #e0b959; border-radius: 10px; color: #ffe8a0; background: #292015; }
+    .hub-connection-message--pending { display: flex; align-items: center; gap: 8px; }
+    .hub-connection-message--pending ion-icon { flex: none; font-size: 1.2rem; }
     .hub-connection-message p { margin: 0 0 10px; }
     .hub-recovery-button, .hub-recovery-actions button { min-height: 40px; padding: 8px 14px; border: 1px solid #e0b959; border-radius: 8px; color: #ffe8a0; background: #47321a; }
     .hub-recovery-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
@@ -224,10 +222,9 @@ interface LevelPickerItem {
     .free-picker__section { margin-top: 16px; padding: 12px 14px 10px; border: 1px solid rgba(255, 212, 105, .33); border-radius: 12px; background: rgba(5, 20, 29, .5); box-shadow: inset 0 1px rgba(255, 246, 195, .12); }
     .free-picker__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #f4d47b; font-size: .75rem; font-weight: 900; letter-spacing: .11em; }
     .free-picker__heading strong { color: #fff0ad; font-size: 1rem; letter-spacing: .04em; }
-    .free-picker__tick-labels, .free-picker__difficulty-labels, .free-picker__theme-labels { display: grid; align-items: end; margin: 10px 8px -5px; color: #b5c8c7; font-size: .74rem; font-weight: 900; text-align: center; }
+    .free-picker__tick-labels, .free-picker__difficulty-labels { display: grid; align-items: end; margin: 10px 8px -5px; color: #b5c8c7; font-size: .74rem; font-weight: 900; text-align: center; }
     .free-picker__tick-labels { grid-template-columns: repeat(6, 1fr); }
     .free-picker__difficulty-labels { grid-template-columns: repeat(4, 1fr); font-size: .62rem; letter-spacing: .02em; }
-    .free-picker__theme-labels { grid-template-columns: repeat(3, 1fr); font-size: .68rem; letter-spacing: .04em; }
     .free-picker__tick-label--selected, .free-picker__difficulty-label--selected { color: #ffea91; text-shadow: 0 0 10px rgba(255, 204, 84, .72); }
     .free-picker__range { padding: 10px 0 0; }
     .free-picker__range::part(tick) { width: 3px; height: 12px; border-radius: 2px; background: #8eb5b7; }
@@ -243,6 +240,7 @@ interface LevelPickerItem {
   `],
 })
 export class HubPage {
+  readonly saveOutline = saveOutline;
   private readonly audio = inject(AudioService);
   readonly theme = inject(ThemeService);
   readonly nav = inject(AppNavigationService);
@@ -259,8 +257,6 @@ export class HubPage {
   readonly freeSlotCounts = [4, 5, 6, 7, 8, 9] as const;
   readonly freeSlotCount = signal<number>(4);
   readonly freeDifficulty = signal<PuzzleDifficulty>("EASY");
-  readonly freeThemes = [1, 2, 3] as const;
-  readonly freeTheme = signal<1 | 2 | 3>(3);
   readonly freeEffectSelections = signal<FreeEffectSelections>({ gem: false, link: false, area: false });
   readonly connectionMessage = signal<string | null>(null);
   readonly showRecoveryConfirmation = signal(false);
@@ -287,6 +283,7 @@ export class HubPage {
   contextActions = this.floating.contextActions;
 
   openMode(mode: ModeItem): void {
+    if (mode.disabled) return;
     if (mode.id === "ranked") { this.nav.go("/award"); return; }
     if (mode.id === "free") { this.freeMode.set(mode); return; }
     const completedLevel = Math.max(0, Math.min(RDN_MAX_LEVEL, this.state.progress().gameModeLevels?.[mode.id] ?? 0));
@@ -296,16 +293,16 @@ export class HubPage {
   async startFree(mode: ModeItem): Promise<void> {
     if (!await this.canStartOnline()) return;
     const selections = this.freeEffectSelections();
-    const session = this.gameplaySession.startSession(mode, 1, mode.mastery ?? 1, { variant: "free", overrides: { freeDifficulty: this.freeDifficulty(), freeSeed: Math.floor(Math.random() * 0x7fffffff), freeSlotCount: this.freeSlotCount(), freeTheme: this.freeTheme(), freeEffectsEnabled: this.enabledEffectCount() > 0, freeEffectSelections: selections } });
+    const session = this.gameplaySession.startSession(mode, 1, mode.mastery ?? 1, { variant: "free", overrides: { freeDifficulty: this.freeDifficulty(), freeSeed: Math.floor(Math.random() * 0x7fffffff), freeSlotCount: this.freeSlotCount(), freeEffectsEnabled: this.enabledEffectCount() > 0, freeEffectSelections: selections } });
     this.freeMode.set(null); this.nav.go(this.gameplaySession.getRouteForVariant(session.variant));
   }
   onFreeSlotCountChange(event: Event): void { this.freeSlotCount.set(Number((event as CustomEvent<{ value: number }>).detail.value)); }
   onFreeDifficultyChange(event: Event): void { this.freeDifficulty.set(this.freeDifficulties[Math.round(Number((event as CustomEvent<{ value: number }>).detail.value))] ?? "EASY"); }
-  onFreeThemeChange(event: Event): void { const theme = Math.round(Number((event as CustomEvent<{ value: number }>).detail.value)); this.freeTheme.set(theme === 1 || theme === 2 || theme === 3 ? theme : 3); }
   toggleFreeEffect(effect: keyof FreeEffectSelections): void { this.freeEffectSelections.update((selections) => ({ ...selections, [effect]: !selections[effect] })); }
   freeDescription(difficulty: PuzzleDifficulty): string { return difficulty === "EASY" ? "Soluzioni brevi" : difficulty === "NORMAL" ? "Segni misti e DIV2" : difficulty === "HARD" ? "Piu flussi e DIV3" : "Massima complessita"; }
 
   openLevelPicker(mode: ModeItem): void {
+    if (mode.disabled) return;
     this.levelPickerMode.set(mode);
   }
 
@@ -314,6 +311,7 @@ export class HubPage {
   }
 
   openLevel(mode: ModeItem, level: number): void {
+    if (mode.disabled) return;
     if (level > this.unlockedThrough(mode)) return;
     this.closeLevelPicker();
     this.launchLevel(mode, level);
@@ -343,6 +341,7 @@ export class HubPage {
   }
 
   private async launchLevel(mode: ModeItem, matchLevel: number): Promise<void> {
+    if (mode.disabled) return;
     if (!await this.canStartOnline()) return;
     const session = this.gameplaySession.startSession(mode, matchLevel, mode.mastery ?? 1);
     this.nav.go(this.gameplaySession.getRouteForVariant(session.variant));

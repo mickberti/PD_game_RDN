@@ -17,15 +17,17 @@ import { RDN_MAX_LEVEL } from "../../../core/game/phaser/config/levels.config";
     <article class="mode-item" [class.mode-item--inactive]="!active()">
       <button type="button" class="mode-item__launch" [disabled]="!active()" (click)="modeSelected.emit(mode)">
         <div class="mode-item__background" [style.background-image]="backgroundImage()" aria-hidden="true"></div>
-        <ui-progress-stars class="mode-item__mastery" [gameModeLevel]="playableLevel()" direction="vertical" />
+        <ui-progress-stars *ngIf="mode.id !== 'free'" class="mode-item__mastery" [gameModeLevel]="playableLevel()" direction="vertical" />
         <div class="mode-item__overlay">
           <div class="mode-item__copy">
             <span class="mode-item__status" *ngIf="!active()">Non disponibile</span>
             <strong>{{ mode.title }}</strong>
             <span>{{ mode.description }}</span>
-            <span class="mode-item__level">Livello {{ playableLevel() }} / {{ maxLevel }}</span>
-            <span class="mode-item__stars">★ {{ totalStars() }} / {{ maxLevel * 3 }}</span>
-            <ui-progress-bar *ngIf="progress() as itemProgress" direction="horizontal" [progress]="itemProgress" />
+            @if (mode.id !== "free") {
+              <span class="mode-item__level">Livello {{ playableLevel() }} / {{ maxLevel }}</span>
+              <span class="mode-item__stars">★ {{ totalStars() }} / {{ maxLevel * 3 }}</span>
+              <ui-progress-bar *ngIf="progress() as itemProgress" direction="horizontal" [progress]="itemProgress" />
+            }
           </div>
         </div>
       </button>
@@ -108,7 +110,7 @@ export class ModeBoxComponent {
   private readonly masteryProgression = inject(ModeMasteryProgressionService);
   readonly maxLevel = RDN_MAX_LEVEL;
 
-  readonly active = computed(() => isAvailableNow(this.mode?.availability));
+  readonly active = computed(() => this.mode?.disabled !== true && isAvailableNow(this.mode?.availability));
   readonly supportsLevelSelection = computed(() => this.mode?.id === "adventure" || this.mode?.id === "time-attack");
   readonly backgroundImage = computed(() => {
     const backgrounds: Readonly<Record<string, string>> = {

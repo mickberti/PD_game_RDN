@@ -58,6 +58,13 @@ import * as v011Progression from "./v011/progression-rules.config";
 import * as v011Effects from "./v011/effect-progression.config";
 import * as v011Release from "./v011/rdn-release.config";
 
+import { RDN_CATALOGUE_CONTRACT as v012Contract } from "./v012/catalogue.contract";
+import * as v012Builder from "./v012/catalog.builder";
+import * as v012Levels from "./v012/levels.config";
+import * as v012Progression from "./v012/progression-rules.config";
+import * as v012Effects from "./v012/effect-progression.config";
+import * as v012Release from "./v012/rdn-release.config";
+
 const catalogueRuntimes = {
   v004: {
     contract: v004Contract,
@@ -106,6 +113,12 @@ const catalogueRuntimes = {
     generateRdnPuzzle: v011Builder.generateRdnPuzzle,
     prepareRdnCatalogueLevel: v011Builder.prepareRdnCatalogueLevel,
     builder: v011Builder, levels: v011Levels, progression: v011Progression, effects: v011Effects, release: v011Release,
+  },
+  v012: {
+    contract: v012Contract,
+    generateRdnPuzzle: v012Builder.generateRdnPuzzle,
+    prepareRdnCatalogueLevel: v012Builder.prepareRdnCatalogueLevel,
+    builder: v012Builder, levels: v012Levels, progression: v012Progression, effects: v012Effects, release: v012Release,
   },
 } as const;
 
