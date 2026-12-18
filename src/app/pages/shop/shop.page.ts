@@ -12,34 +12,35 @@ import { UIBottomNavComponent } from "../../shared/components/ui-bottom-nav.comp
 import { UIHeaderComponent } from "../../shared/components/ui-header.component";
 import { AudioService } from "../../core/audio/audio.service";
 import { COSMETIC_ITEMS, CosmeticId, ownsCosmetic, purchaseCosmetic } from "../../core/models/cosmetics.config";
+import { LanguageService } from "../../core/services/app/i18n/language.service";
 
 @Component({
   selector: "app-shop", standalone: true,
   imports: [CommonModule, IonHeader, IonToolbar, UIHeaderComponent, IonContent, IonFooter, UIBottomNavComponent, UiSpriteComponent, UIPanelComponent, UIActionFeedbackOverlayComponent],
-  template: `<ion-header><ion-toolbar><ui-header title="Shop" backPath="/hub" /></ion-toolbar></ion-header>
+  template: `<ion-header><ion-toolbar><ui-header [title]="i18n.t('shop')" backPath="/hub" /></ion-toolbar></ion-header>
     <ion-content><main class="screen action-page">
-      <p class="balance">Monete: {{ state.coins() | number }}</p>
+      <p class="balance">{{ i18n.t('coins') }}: {{ state.coins() | number }}</p>
       <section aria-labelledby="cosmetic-store-title">
-        <h2 id="cosmetic-store-title">Temi grafici e musicali</h2>
+        <h2 id="cosmetic-store-title">{{ i18n.t('visualMusicThemes') }}</h2>
         <div class="cosmetic-grid">
           @for (cosmetic of cosmetics; track cosmetic.id) {
             <article class="action-box cosmetic-box">
               <ui-sprite class="action-box__bg" [frame]="{name:'card-forge-banner', effect:'none'}" />
               @if (cosmetic.category === 'visual') { <img class="cosmetic-box__preview" [src]="cosmetic.preview" alt="" /> }
               @else { <ui-sprite class="cosmetic-box__icon" [frame]="{name:'icon-music_on-s2', effect:'none'}" /> }
-              <small>{{ cosmetic.category === 'visual' ? 'GRAFICA' : 'MUSICA' }}</small>
+              <small>{{ cosmetic.category === 'visual' ? i18n.t('visual') : i18n.t('musicCategory') }}</small>
               <strong>{{ cosmetic.label }}</strong>
               <button type="button" [disabled]="ownsCosmetic(cosmetic.id) || state.coins() < cosmetic.price" (click)="buyCosmetic(cosmetic.id)">
-                {{ ownsCosmetic(cosmetic.id) ? 'ESAURITO' : 'ACQUISTA · ' + (cosmetic.price | number) }}
+                {{ ownsCosmetic(cosmetic.id) ? i18n.t('soldOut') : i18n.t('buy') + ' · ' + (cosmetic.price | number) }}
               </button>
             </article>
           }
         </div>
       </section>
-      <section aria-labelledby="action-store-title"><h2 id="action-store-title">Azioni di gioco</h2>
-        <div class="action-grid">@for (action of actions(); track action.id) { <article class="action-box" (click)="open(action)"><ui-sprite class="action-box__bg" [frame]="{name:'card-lunar-banner', effect:'none'}"/><ui-sprite class="action-box__icon" [frame]="{name:action.icon, effect:'none'}"/><small>Possedute: {{ quantity(action.id) }}</small><button type="button" [disabled]="state.coins() < action.price" (click)="$event.stopPropagation(); buy(action.id)">ACQUISTA · {{ action.price }}</button></article> }</div>
+      <section aria-labelledby="action-store-title"><h2 id="action-store-title">{{ i18n.t('gameActions') }}</h2>
+        <div class="action-grid">@for (action of actions(); track action.id) { <article class="action-box" (click)="open(action)"><ui-sprite class="action-box__bg" [frame]="{name:'card-lunar-banner', effect:'none'}"/><ui-sprite class="action-box__icon" [frame]="{name:action.icon, effect:'none'}"/><small>{{ i18n.t('owned') }}: {{ quantity(action.id) }}</small><button type="button" [disabled]="state.coins() < action.price" (click)="$event.stopPropagation(); buy(action.id)">{{ i18n.t('buy') }} · {{ action.price }}</button></article> }</div>
       </section>
-    </main>@if (selected(); as action) { <div class="action-modal" (click)="close()"><ui-panel variant="dark" styleClass="action-detail" (click)="$event.stopPropagation()"><button class="action-detail__close" type="button" aria-label="Chiudi dettagli azione" (click)="close()"><ui-sprite [frame]="{name:'icon-close', effect:'none'}"/></button><div class="action-detail__title"><ui-sprite class="action-detail__icon" [frame]="{name:action.icon, effect:'none'}"/><h2>{{ action.label }}</h2></div><p>{{ action.description }}</p><h3>Come usarla</h3><p>{{ action.tutorial }}</p><button type="button" [disabled]="state.coins() < action.price" (click)="buy(action.id)">ACQUISTA · {{ action.price }}</button></ui-panel></div> }<ui-action-feedback-overlay [open]="!!purchaseFeedback()" [frame]="purchaseFeedback()?.frame" [text]="purchaseFeedback()?.text ?? ''" [variant]="purchaseFeedback()?.variant ?? 'gain'" [duration]="1800" ariaLabel="Acquisto completato" (closed)="purchaseFeedback.set(null)" /></ion-content><ion-footer><ion-toolbar><ui-bottom-nav /></ion-toolbar></ion-footer>`,
+    </main>@if (selected(); as action) { <div class="action-modal" (click)="close()"><ui-panel variant="dark" styleClass="action-detail" (click)="$event.stopPropagation()"><button class="action-detail__close" type="button" [attr.aria-label]="i18n.t('closeActionDetails')" (click)="close()"><ui-sprite [frame]="{name:'icon-close', effect:'none'}"/></button><div class="action-detail__title"><ui-sprite class="action-detail__icon" [frame]="{name:action.icon, effect:'none'}"/><h2>{{ i18n.t('action.' + action.id + '.label', action.label) }}</h2></div><p>{{ i18n.t('action.' + action.id + '.description', action.description) }}</p><h3>{{ i18n.t('howToUse') }}</h3><p>{{ i18n.t('action.' + action.id + '.tutorial', action.tutorial) }}</p><button type="button" [disabled]="state.coins() < action.price" (click)="buy(action.id)">{{ i18n.t('buy') }} · {{ action.price }}</button></ui-panel></div> }<ui-action-feedback-overlay [open]="!!purchaseFeedback()" [frame]="purchaseFeedback()?.frame" [text]="i18n.t(purchaseFeedback()?.text ?? '')" [variant]="purchaseFeedback()?.variant ?? 'gain'" [duration]="1800" [ariaLabel]="i18n.t('purchaseComplete')" (closed)="purchaseFeedback.set(null)" /></ion-content><ion-footer><ion-toolbar><ui-bottom-nav /></ion-toolbar></ion-footer>`,
   styles: [`
     .action-page{padding:18px;color:#f7e9c7}
     .balance{text-align:right;color:#ffdf70;font-weight:800}
@@ -70,6 +71,7 @@ import { COSMETIC_ITEMS, CosmeticId, ownsCosmetic, purchaseCosmetic } from "../.
   `],
 })
 export class ShopPage {
+  readonly i18n = inject(LanguageService);
   private readonly audio = inject(AudioService);
   readonly state = inject(GameStateService);
   readonly actions = computed(() => RDN_ACTION_IDS.map((id) => RDN_ACTION_CATALOG[id]));
@@ -80,13 +82,13 @@ export class ShopPage {
   quantity(id: RdnActionId): number { return this.state.inventoryActions()[id] ?? 0; }
   open(action: RdnActionDefinition): void { this.selected.set(action); this.audio.playUi("open"); }
   close(): void { this.selected.set(null); this.audio.playUi("close"); }
-  buy(id: RdnActionId): void { const action = RDN_ACTION_CATALOG[id]; if (this.state.coins() < action.price) return; this.state.mutateProgress((progress) => ({ ...progress, coins: progress.coins - action.price, inventory: { ...progress.inventory, actions: { ...progress.inventory.actions, [id]: (progress.inventory.actions[id] ?? 0) + 1 } }, lastUpdatedAt: new Date().toISOString() })); this.purchaseFeedback.set({ frame: { name: action.icon, effect: "none" }, text: "ACQUISTATO", variant: "gain" }); this.audio.playUi("confirm"); void this.state.persistProgressNow().catch(() => undefined); }
+  buy(id: RdnActionId): void { const action = RDN_ACTION_CATALOG[id]; if (this.state.coins() < action.price) return; this.state.mutateProgress((progress) => ({ ...progress, coins: progress.coins - action.price, inventory: { ...progress.inventory, actions: { ...progress.inventory.actions, [id]: (progress.inventory.actions[id] ?? 0) + 1 } }, lastUpdatedAt: new Date().toISOString() })); this.purchaseFeedback.set({ frame: { name: action.icon, effect: "none" }, text: "purchased", variant: "gain" }); this.audio.playUi("confirm"); void this.state.persistProgressNow().catch(() => undefined); }
   ownsCosmetic(id: CosmeticId): boolean { return ownsCosmetic(this.state.progress(), id); }
   buyCosmetic(id: CosmeticId): void {
     const item = COSMETIC_ITEMS.find((cosmetic) => cosmetic.id === id);
     if (!item || this.ownsCosmetic(id) || this.state.coins() < item.price) return;
     this.state.mutateProgress((progress) => purchaseCosmetic(progress, id, new Date().toISOString()));
-    this.purchaseFeedback.set({ frame: { name: item.category === "audio" ? "icon-music_on-s2" : "icon-settings", effect: "none" }, text: "ACQUISTATO", variant: "gain" });
+    this.purchaseFeedback.set({ frame: { name: item.category === "audio" ? "icon-music_on-s2" : "icon-settings", effect: "none" }, text: "purchased", variant: "gain" });
     this.audio.playUi("confirm");
     void this.state.persistProgressNow().catch(() => undefined);
   }

@@ -1,0 +1,56 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><style>
+  body { margin: 0; padding: 18px; background: #10191a; color: #f1ead9; font: 16px Arial, sans-serif; }
+  main { display: flex; gap: 20px; }
+  section { width: 390px; }
+  h2 { font-size: 19px; margin: 0 0 10px; }
+  .media-crop { position: relative; width: 390px; border: 1px solid #778b6f; border-radius: 12px; overflow: hidden; background: #0d1612; }
+  .media-crop--board { aspect-ratio: 669 / 740; --crop-top: -40.54%; --source-ratio: 669 / 1389; }
+  .media-crop--link { aspect-ratio: 666 / 730; --crop-top: -41.10%; --source-ratio: 666 / 1354; }
+  .annotated-media { position: absolute; top: var(--crop-top); left: 0; width: 100%; aspect-ratio: var(--source-ratio); }
+  .annotated-media img { display: block; width: 100%; height: auto; }
+  .media-arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .media-arrows > path { fill: none; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 3px #000); }
+  .gear-arrow { stroke: #66f5a1; } .impulse-arrow { stroke: #d7f0ff; }
+  .ring-arrow, .queue-arrow { stroke: #f1cc6c; }
+  .active-arrow { stroke: #104fc5; } .next-arrow { stroke: #ffe47a; }
+  .media-marker { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); width: 30px; height: 30px; display: grid; place-items: center; border: 2px solid #f1cc6c; border-radius: 50%; background: #10251fe8; color: #fff3cd; font-size: 16px; font-weight: 800; box-shadow: 0 0 0 4px #10251f99, 0 0 14px #f1cc6c; }
+  .next-flow-marker { border-color: #ffe47a; color: #ffe47a; }
+</style><main><section><h2>Ingranaggio, impulso e flussi</h2><div class="media-crop media-crop--board"><div class="annotated-media">
+              <img src="../../src/assets/tutorial/core-gameplay.jpg" alt="" loading="lazy" />
+              <svg class="media-arrows" viewBox="0 0 669 1389" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <marker id="gear-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#66f5a1" /></marker>
+                  <marker id="impulse-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#d7f0ff" /></marker>
+                  <marker id="active-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#104fc5" /></marker>
+                  <marker id="next-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#ffe47a" /></marker>
+                  <marker id="ring-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#f1cc6c" /></marker>
+                  <marker id="queue-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#f1cc6c" /></marker>
+                </defs>
+                <path class="ring-arrow" d="M 518 584 L 551 584" marker-end="url(#ring-arrow)" />
+                <path class="gear-arrow" d="M 130 583 C 186 493 249 459 320 447" marker-end="url(#gear-arrow)" />
+                <path class="impulse-arrow" d="M 457 688 C 430 686 406 685 388 684" marker-end="url(#impulse-arrow)" />
+                <path class="active-arrow" d="M 338 758 C 338 755 380 840 420 954" marker-end="url(#active-arrow)" />
+                <path class="next-arrow" d="M 166 690 C 129 685 104 680 76 676" marker-end="url(#next-arrow)" />
+                <path class="queue-arrow" d="M 491 545 L 443 605" marker-end="url(#queue-arrow)" />
+              </svg>
+              <span class="media-marker" style="--x: 74%; --y: 42%" aria-hidden="true">1</span>
+              <span class="media-marker" style="--x: 36%; --y: 39%" aria-hidden="true">2</span>
+              <span class="media-marker" style="--x: 55%; --y: 66%" aria-hidden="true">3</span>
+              <span class="media-marker" style="--x: 61%; --y: 46%" aria-hidden="true">4</span>
+              <span class="media-marker next-flow-marker" style="--x: 18%; --y: 53%" aria-hidden="true">5</span>
+              <span class="media-marker" style="--x: 74%; --y: 37%" aria-hidden="true">6</span>
+            </div></div></section><section><h2>LINK e flussi</h2><div class="media-crop media-crop--link"><div class="annotated-media">
+              <img src="../../src/assets/tutorial/link-flow.jpg" alt="" loading="lazy" />
+              <svg class="media-arrows" viewBox="0 0 666 1354" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <marker id="link-active-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#104fc5" /></marker>
+                  <marker id="link-next-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#ffe47a" /></marker>
+                </defs>
+                <path class="active-arrow" d="M 404 572 C 470 535 540 508 557 495" marker-end="url(#link-active-arrow)" />
+                <path class="active-arrow" d="M 593 554 C 604 643 597 705 580 776" marker-end="url(#link-active-arrow)" />
+                <path class="next-arrow" d="M 201 681 C 159 700 121 720 96 734" marker-end="url(#link-next-arrow)" />
+              </svg>
+              <span class="media-marker" style="--x: 65%; --y: 36%" aria-hidden="true">1</span>
+              <span class="media-marker" style="--x: 82%; --y: 49%" aria-hidden="true">2</span>
+              <span class="media-marker next-flow-marker" style="--x: 21%; --y: 49%" aria-hidden="true">3</span>
+            </div></div></section></main></html>

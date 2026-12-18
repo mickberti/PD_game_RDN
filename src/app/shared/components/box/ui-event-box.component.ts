@@ -6,6 +6,7 @@ import { rewardFrame, rewardLabel, rewardRange } from '../../../core/services/in
 import { GameProgress } from '../../../core/models/remote/progress.models';
 import { EventActivationService } from '../../../core/services/progression/event-activation.service';
 import { UiSpriteComponent } from "../../basic/ui-sprite.component";
+import { LanguageService } from '../../../core/services/app/i18n/language.service';
 
 @Component({
   selector: 'ui-event-box',
@@ -26,7 +27,7 @@ import { UiSpriteComponent } from "../../basic/ui-sprite.component";
       <div class="event-card__body">
         <span class="event-card__type">{{ typeLabel }}</span>
         <strong>{{ event.title }}</strong>
-        <small>{{ event.mode?.toUpperCase() }} · {{ endLabel }}</small>
+        <small>{{ event.mode ? i18n.t('mode.' + event.mode + '.title', event.mode).toUpperCase() : '' }} · {{ endLabel }}</small>
         <div class="event-card__rewards" *ngIf="event.reward?.length">
           <span *ngFor="let reward of event.reward; trackBy: trackReward">
             <ui-sprite [frame]="rewardFrame(reward)" /> {{ rewardLabel(reward) }}
@@ -37,9 +38,9 @@ import { UiSpriteComponent } from "../../basic/ui-sprite.component";
         <div class="event-badge-frame" aria-hidden="true">
           <ui-sprite [frame]="event.frame ?? { name: 'none', effect: 'none' }"  />
         </div>
-        <div *ngIf="activeRemainingLabel" class="event-card__countdown" aria-label="Tempo evento residuo">
-          <span>Acquistato</span>
-          <span>Termina tra</span>
+        <div *ngIf="activeRemainingLabel" class="event-card__countdown" [attr.aria-label]="i18n.t('eventRemaining')">
+          <span>{{ i18n.t('purchasedEvent') }}</span>
+          <span>{{ i18n.t('endsIn') }}</span>
           <strong>{{ activeRemainingLabel }}</strong>
         </div>
       </div>
@@ -76,18 +77,19 @@ import { UiSpriteComponent } from "../../basic/ui-sprite.component";
 })
 export class UIEventBoxComponent {
   private readonly eventActivation = inject(EventActivationService);
+  readonly i18n = inject(LanguageService);
 
   @Input({ required: true }) event!: GameEvent;
   @Input() progress?: GameProgress | null;
   @Output() selected = new EventEmitter<GameEvent>();
 
   get typeLabel(): string {
-    return this.event.type === 'highlight' ? 'In evidenza' : (this.event.type ?? 'Evento');
+    return this.event.type === 'highlight' ? this.i18n.t('featured') : (this.event.type ?? this.i18n.t('event'));
   }
 
   get endLabel(): string {
     const endAt = resolveEventAvailability(this.event).endAt;
-    return endAt ? `fino al ${new Date(endAt).toLocaleDateString('it-IT')}` : '';
+    return endAt ? `${this.i18n.t('until')} ${new Date(endAt).toLocaleDateString(this.i18n.activeLanguage())}` : '';
   }
 
   get isActive(): boolean {
@@ -101,7 +103,7 @@ export class UIEventBoxComponent {
     const days = Math.floor(totalMinutes / 1440);
     const hours = Math.floor((totalMinutes % 1440) / 60);
     const minutes = totalMinutes % 60;
-    return days > 0 ? `${days}g ${hours}h` : hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+    return days > 0 ? `${days}d ${hours}h` : hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
   }
 
   selectEvent(): void {
@@ -117,7 +119,7 @@ export class UIEventBoxComponent {
   }
 
   rewardLabel(reward: RewardItem): string {
-    return rewardLabel(reward.type);
+    return this.i18n.t(`reward.${reward.type}`, rewardLabel(reward.type));
   }
 
   rewardRange(reward: RewardItem): string {

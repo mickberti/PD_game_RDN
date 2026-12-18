@@ -19,6 +19,7 @@ import { UiSpriteComponent } from "../../shared/basic/ui-sprite.component";
 import { UIPanelComponent } from "../../shared/basic/ui-panel.component";
 import { UIBottomNavComponent } from "../../shared/components/ui-bottom-nav.component";
 import { UIHeaderComponent } from "../../shared/components/ui-header.component";
+import { LanguageService } from "../../core/services/app/i18n/language.service";
 
 @Component({
   selector: "app-inventory",
@@ -37,12 +38,12 @@ import { UIHeaderComponent } from "../../shared/components/ui-header.component";
   template: `<ion-header
       ><ion-toolbar
         ><ui-header
-          title="Inventario"
+          [title]="i18n.t('inventory')"
           backPath="/hub" /></ion-toolbar></ion-header
     ><ion-content
       ><main class="screen action-page">
         <section class="owned-cosmetics" aria-labelledby="owned-cosmetics-title">
-          <h2 id="owned-cosmetics-title">Temi grafici e musicali</h2>
+          <h2 id="owned-cosmetics-title">{{ i18n.t('visualMusicThemes') }}</h2>
           @if (ownedCosmetics().length) {
             <div class="cosmetic-grid">
               @for (cosmetic of ownedCosmetics(); track cosmetic.id) {
@@ -50,15 +51,15 @@ import { UIHeaderComponent } from "../../shared/components/ui-header.component";
                   <ui-sprite class="action-box__bg" [frame]="{ name: 'card-forge-banner', effect: 'none' }" />
                   @if (cosmetic.category === 'visual') { <img class="cosmetic-box__preview" [src]="cosmetic.preview" alt="" /> }
                   @else { <ui-sprite class="cosmetic-box__icon" [frame]="{ name: 'icon-music_on-s2', effect: 'none' }" /> }
-                  <small>{{ cosmetic.category === 'visual' ? 'GRAFICA' : 'MUSICA' }}</small>
+                  <small>{{ cosmetic.category === 'visual' ? i18n.t('visual') : i18n.t('musicCategory') }}</small>
                   <strong>{{ cosmetic.label }}</strong>
-                  <span class="cosmetic-box__status">ACQUISTATO</span>
+                  <span class="cosmetic-box__status">{{ i18n.t('purchased') }}</span>
                 </article>
               }
             </div>
-          } @else { <p>Nessun tema acquistato. Bronze e Dark Classic sono disponibili gratuitamente.</p> }
+          } @else { <p>{{ i18n.t('noPurchasedThemes') }}</p> }
         </section>
-        <h2>Azioni di gioco</h2>
+        <h2>{{ i18n.t('gameActions') }}</h2>
         <section class="action-grid">
           @for (action of actions(); track action.id) {
             <article
@@ -86,15 +87,15 @@ import { UIHeaderComponent } from "../../shared/components/ui-header.component";
             ><button
               class="action-detail__close"
               type="button"
-              aria-label="Chiudi dettagli azione"
+              [attr.aria-label]="i18n.t('closeActionDetails')"
               (click)="close()"><ui-sprite [frame]="{ name: 'icon-close', effect: 'none' }" /></button
             ><div class="action-detail__title">
               <ui-sprite class="action-detail__icon" [frame]="{ name: action.icon, effect: 'none' }" />
-              <h2>{{ action.label }}</h2>
+              <h2>{{ i18n.t('action.' + action.id + '.label', action.label) }}</h2>
             </div>
-            <p>{{ action.description }}</p>
-            <h3>Tutorial</h3>
-            <p>{{ action.tutorial }}</p>
+            <p>{{ i18n.t('action.' + action.id + '.description', action.description) }}</p>
+            <h3>{{ i18n.t('tutorial') }}</h3>
+            <p>{{ i18n.t('action.' + action.id + '.tutorial', action.tutorial) }}</p>
             </ui-panel
           >
         </div>
@@ -232,6 +233,7 @@ import { UIHeaderComponent } from "../../shared/components/ui-header.component";
   ],
 })
 export class InventoryPage {
+  readonly i18n = inject(LanguageService);
   readonly state = inject(GameStateService);
   readonly actions = computed(() =>
     RDN_ACTION_IDS.map((id) => RDN_ACTION_CATALOG[id]),

@@ -6,6 +6,7 @@ import {
   ElementRef,
   Injector,
   ViewChild,
+  computed,
   effect,
   inject,
   signal,
@@ -31,18 +32,20 @@ import { AudioService } from "../../core/audio/audio.service";
 import { audioCosmeticId, ownsCosmetic, selectedAudioPack, selectedVisualSet } from "../../core/models/cosmetics.config";
 import { MODE_AUDIO_CONFIG } from "../../core/audio/audio.config";
 import { AudioCue } from "../../core/audio/audio.models";
+import { LanguageService } from "../../core/services/app/i18n/language.service";
+import { GameTutorialWizardComponent } from "../../shared/components/game-tutorial-wizard.component";
 
 @Component({
   selector: "app-gameplay",
   standalone: true,
-  imports: [IonContent],
+  imports: [IonContent, GameTutorialWizardComponent],
   template: `<ion-content [fullscreen]="true" [scrollY]="false"
-    ><div #gameHost class="rnd-phaser-host" [class.game-blocked]="resumePrompt() || loadingPuzzle() || showLevelLoading()" [class.game-loading]="showLevelLoading()"></div>
+    ><div #gameHost class="rnd-phaser-host" [class.game-blocked]="resumePrompt() || loadingPuzzle() || showLevelLoading() || activeTutorial()" [class.game-loading]="showLevelLoading()"></div>
     @if (showLevelLoading()) {
       <div class="level-loading-backdrop" role="status" aria-live="polite">
         <section class="saved-run-panel level-loading-panel">
-          <h2>Caricamento livello...</h2>
-          <div class="level-loading-track" role="progressbar" aria-label="Caricamento livello" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="levelLoadingProgress()">
+          <h2>{{ i18n.t('loadingLevel') }}</h2>
+          <div class="level-loading-track" role="progressbar" [attr.aria-label]="i18n.t('loadingLevel')" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="levelLoadingProgress()">
             <div class="level-loading-fill" [style.width.%]="levelLoadingProgress()"></div>
           </div>
         </section>
@@ -50,12 +53,15 @@ import { AudioCue } from "../../core/audio/audio.models";
     } @else if (resumePrompt()) {
       <div class="saved-run-backdrop" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (click)="$event.stopPropagation()">
         <section class="saved-run-panel" role="dialog" aria-modal="true" aria-labelledby="saved-run-title" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()">
-          <span class="saved-run-eyebrow">PARTITA SALVATA</span>
-          <h2 id="saved-run-title">Riprendere il livello?</h2>
-          <p>È stata trovata una partita non completata per questo livello.</p>
-          <div class="saved-run-actions"><button type="button" (pointerdown)="$event.stopPropagation()" (click)="continueSavedRun()">CONTINUA</button><button type="button" class="saved-run-secondary" (pointerdown)="$event.stopPropagation()" (click)="restartSavedRun()">RICOMINCIA</button></div>
+          <span class="saved-run-eyebrow">{{ i18n.t('savedGame') }}</span>
+          <h2 id="saved-run-title">{{ i18n.t('resumeLevel') }}</h2>
+          <p>{{ i18n.t('unfinishedGameFound') }}</p>
+          <div class="saved-run-actions"><button type="button" (pointerdown)="$event.stopPropagation()" (click)="continueSavedRun()">{{ i18n.t('continue') }}</button><button type="button" class="saved-run-secondary" (pointerdown)="$event.stopPropagation()" (click)="restartSavedRun()">{{ i18n.t('restart') }}</button></div>
         </section>
       </div>
+    }
+    @if (!loadingPuzzle() && !showLevelLoading() && !resumePrompt() && activeTutorial(); as tutorial) {
+      <app-game-tutorial-wizard [tutorial]="tutorial" (completed)="completeTutorial(tutorial.id)" />
     }
   ></ion-content>`,
   styles: [
@@ -101,15 +107,18 @@ import { AudioCue } from "../../core/audio/audio.models";
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GameplayPageComponent implements AfterViewInit {
+  readonly i18n = inject(LanguageService);
   @ViewChild("gameHost", { static: true })
   private readonly host!: ElementRef<HTMLDivElement>;
   private readonly gameplaySession = inject(GameplaySessionService);
   private session: GameplaySession = this.gameplaySession.getActiveSession("adventure");
+  private readonly sessionVariant = signal(this.session.variant);
   private readonly puzzle = inject(RdnPuzzleService);
   private readonly state = inject(GameStateService);
   private readonly nav = inject(AppNavigationService);
   private readonly playground = inject(EffectPlaygroundService);
   private readonly effectTutorial = inject(EffectTutorialService);
+  readonly activeTutorial = computed(() => this.sessionVariant() === "effect-playground" ? null : this.effectTutorial.tutorialForLevel(this.puzzle.level()));
   private readonly rewardedAd = inject(RdnRewardedAdService);
   private readonly audio = inject(AudioService);
   readonly levelReward = signal<{ coins: number; bonusClaimed: boolean; adUnavailable: boolean } | null>(null);
@@ -161,6 +170,7 @@ export class GameplayPageComponent implements AfterViewInit {
     if (this.sameSession(nextSession, this.session)) return;
     this.scene?.suspendPresentation();
     this.session = nextSession;
+    this.sessionVariant.set(nextSession.variant);
     this.resumePrompt.set(false);
     this.stopTimeAttackTimer();
     this.timeRemaining.set(null);
@@ -182,6 +192,7 @@ export class GameplayPageComponent implements AfterViewInit {
   }
   ngAfterViewInit(): void {
     effect(() => {
+      this.i18n.activeLanguage();
       if (this.loadingPuzzle()) return;
       if (!this.game) this.createGame();
       this.updateSceneModel();
@@ -189,6 +200,7 @@ export class GameplayPageComponent implements AfterViewInit {
   }
   private createGame(): void {
     this.scene = new RdnPhaserScene({
+      translate: (key, fallback) => this.i18n.t(key, fallback),
       rotate: (direction, steps) =>
         this.dispatch({ type: "ROTATE", direction, steps }),
       impulse: () => this.resumePrompt() || this.loadingPuzzle() || this.showLevelLoading() ? null : this.impulse(),
@@ -247,12 +259,13 @@ export class GameplayPageComponent implements AfterViewInit {
           flows: this.puzzle.flows(),
           effectPreviewEvents: this.puzzle.effectPreviewEvents(),
           queueStates: this.puzzle.queueStates(),
-          actions: this.session.variant === "effect-playground" ? [] : this.actionInstances().map((instance) => ({ id: instance.id, icon: RDN_ACTION_CATALOG[instance.id].icon, label: RDN_ACTION_CATALOG[instance.id].label, description: RDN_ACTION_CATALOG[instance.id].description, charges: instance.charges, disabled: instance.charges <= 0 })),
-          modeLabel: this.session.variant === "effect-playground" ? "EFFECT PLAYGROUND" : this.session.variant === "free" ? "FREE" : this.session.variant === "time-attack" ? "TIME ATTACK" : "AVVENTURA",
+          actions: this.session.variant === "effect-playground" ? [] : this.actionInstances().map((instance) => ({ id: instance.id, icon: RDN_ACTION_CATALOG[instance.id].icon, label: this.i18n.t(`action.${instance.id}.label`, RDN_ACTION_CATALOG[instance.id].label), description: this.i18n.t(`action.${instance.id}.description`, RDN_ACTION_CATALOG[instance.id].description), charges: instance.charges, disabled: instance.charges <= 0 })),
+          modeLabel: this.session.variant === "effect-playground" ? "EFFECT PLAYGROUND" : this.session.variant === "free" ? this.i18n.t("mode.free.title").toUpperCase() : this.session.variant === "time-attack" ? this.i18n.t("mode.time-attack.title").toUpperCase() : this.i18n.t("mode.adventure.title").toUpperCase(),
+          locale: this.i18n.activeLanguage(),
           visualSet: selectedVisualSet(this.state.progress()),
           freeSettings: this.session.variant === "free" ? { difficulty: this.gameplaySession.getLaunchOverrides()?.freeDifficulty ?? "EASY", slotCount: this.gameplaySession.getLaunchOverrides()?.freeSlotCount ?? 4, effectsEnabled: this.gameplaySession.getLaunchOverrides()?.freeEffectsEnabled ?? false } : undefined,
-          playground: this.session.variant === "effect-playground" ? { group: this.playground.groupLabel(), groupIndex: this.playground.groupIndex(), groupTotal: this.playground.groupTotal, scenario: this.playground.scenario(), index: this.playground.index(), total: this.playground.total(), lines: [`Valori: ${this.puzzle.state().outerValues.join(", ")}`, `Eventi: ${this.puzzle.state().lastEffectEvents?.length ?? 0}`] } : undefined,
-          tutorial: this.session.variant === "effect-playground" ? null : this.effectTutorial.tutorialForLevel(this.puzzle.level()),
+          playground: this.session.variant === "effect-playground" ? { group: this.playground.groupLabel(), groupIndex: this.playground.groupIndex(), groupTotal: this.playground.groupTotal, scenario: this.playground.scenario(), index: this.playground.index(), total: this.playground.total(), lines: [`${this.i18n.t("values", "Valori")}: ${this.puzzle.state().outerValues.join(", ")}`, `${this.i18n.t("events", "Eventi")}: ${this.puzzle.state().lastEffectEvents?.length ?? 0}`] } : undefined,
+          tutorial: null,
           selectedGemIndex: this.selectedGemIndex(),
           selectedGearGemIndex: this.selectedGearGemIndex(),
           selectedLinkEffectId: this.selectedLinkEffectId(),
@@ -273,6 +286,10 @@ export class GameplayPageComponent implements AfterViewInit {
           },
     };
     this.scene?.setModel(model);
+  }
+  completeTutorial(id: string): void {
+    if (id.startsWith("BASIC:")) this.effectTutorial.markBasicSeen();
+    else this.effectTutorial.markSeen(id);
   }
   private beginLevelLoading(): number {
     if (this.levelLoadingInterval !== undefined) clearInterval(this.levelLoadingInterval);

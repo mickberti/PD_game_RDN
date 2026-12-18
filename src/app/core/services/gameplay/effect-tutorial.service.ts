@@ -24,10 +24,8 @@ export class EffectTutorialService {
 
   tutorialForLevel(level: LevelDefinition): EffectTutorialDefinition | null {
     const seen = this.seenIds();
-    if (level.number === 1) {
-      const basicTutorial = EFFECT_TUTORIALS.find((tutorial) => tutorial.id.startsWith("BASIC:") && !seen.includes(tutorial.id));
-      if (basicTutorial) return basicTutorial;
-    }
+    const basicTutorial = EFFECT_TUTORIALS.find((tutorial) => tutorial.id.startsWith("BASIC:") && !seen.includes(tutorial.id));
+    if (basicTutorial) return basicTutorial;
     const effects = this.resolver.resolve(level.effectConfiguration, level.positions).effects;
     for (const effect of effects) {
       const tutorial = getEffectTutorial(effect.config);
@@ -39,6 +37,11 @@ export class EffectTutorialService {
   markSeen(id: string): void {
     if (this.seenIds().includes(id)) return;
     this.replaceSeen([...this.seenIds(), id]);
+  }
+  /** Completes the introductory wizard as one unit, including players with partial legacy progress. */
+  markBasicSeen(): void {
+    const ids = EFFECT_TUTORIALS.filter((tutorial) => tutorial.id.startsWith("BASIC:")).map((tutorial) => tutorial.id);
+    this.replaceSeen([...new Set([...this.seenIds(), ...ids])]);
   }
 
   resetTutorial(id: string): void { this.replaceSeen(this.seenIds().filter((seenId) => seenId !== id)); }

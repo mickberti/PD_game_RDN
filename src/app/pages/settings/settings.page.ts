@@ -18,15 +18,16 @@ import { environment } from "../../../environments/environment";
 import { GameplaySessionService } from "../../core/services/gameplay/gameplay-session.service";
 import { EffectTutorialService } from "../../core/services/gameplay/effect-tutorial.service";
 import { AudioService } from "../../core/audio/audio.service";
+import { GameTutorialWizardComponent } from "../../shared/components/game-tutorial-wizard.component";
 
 @Component({
   selector: "app-settings",
   standalone: true,
-  imports: [IonHeader, IonToolbar, UIHeaderComponent, IonFooter, UIBottomNavComponent, IonContent, UIButtonComponent, UISettingChestComponent, UIPanelComponent, UIButtonSpriteComponent],
+  imports: [IonHeader, IonToolbar, UIHeaderComponent, IonFooter, UIBottomNavComponent, IonContent, UIButtonComponent, UISettingChestComponent, UIPanelComponent, UIButtonSpriteComponent, GameTutorialWizardComponent],
   template: `
     <ion-header>
   <ion-toolbar>
-    <ui-header title="Settings" backPath="/hub"></ui-header>
+    <ui-header [title]="t('settings')" backPath="/hub"></ui-header>
   </ion-toolbar>
   </ion-header>
   
@@ -34,81 +35,83 @@ import { AudioService } from "../../core/audio/audio.service";
     <div class="screen settings-screen">
       <ui-panel [variant]="'primary'" [title]="t('language')" >
         <div class="settings-menu">
-          <ui-button-sprite [frame]="{name: 'icon-backward', effect: 'none'}" ariaLabel="Lingua precedente" (pressed)="language.previousLanguage()"></ui-button-sprite>
+          <ui-button-sprite [frame]="{name: 'icon-backward', effect: 'none'}" [ariaLabel]="t('previousLanguage')" (pressed)="language.previousLanguage()"></ui-button-sprite>
           <span class="s-desc-title">{{ language.activeLanguageLabel() }}</span>
-          <ui-button-sprite [frame]="{name: 'icon-forward', effect: 'none'}" ariaLabel="Lingua successiva" (pressed)="language.nextLanguage()"></ui-button-sprite>
+          <ui-button-sprite [frame]="{name: 'icon-forward', effect: 'none'}" [ariaLabel]="t('nextLanguage')" (pressed)="language.nextLanguage()"></ui-button-sprite>
         </div>
       </ui-panel>
 
       <ui-panel [variant]="'primary'" [title]="t('effects')" >
         <ui-setting-box type="music" [title]="t('music')" [checked]="!audio.musicMuted()" (toggled)="toggleMusic()"></ui-setting-box>
-        <label style="display:grid;gap:5px;padding:0 12px 13px;color:#f7e9c7">Volume musica: {{ volumePercent(audio.musicVolume()) }}%<input type="range" min="0" max="100" [value]="volumePercent(audio.musicVolume())" (input)="setMusicVolume($any($event.target).value)" /></label>
+        <label style="display:grid;gap:5px;padding:0 12px 13px;color:#f7e9c7">{{ t('musicVolume') }}: {{ volumePercent(audio.musicVolume()) }}%<input type="range" min="0" max="100" [value]="volumePercent(audio.musicVolume())" (input)="setMusicVolume($any($event.target).value)" /></label>
         <ui-setting-box type="sfx" [title]="t('sfx')" [checked]="!audio.sfxMuted()" (toggled)="toggleSfx()"></ui-setting-box>
-        <label style="display:grid;gap:5px;padding:0 12px 13px;color:#f7e9c7">Volume effetti: {{ volumePercent(audio.sfxVolume()) }}%<input type="range" min="0" max="100" [value]="volumePercent(audio.sfxVolume())" (input)="setSfxVolume($any($event.target).value)" /></label>
+        <label style="display:grid;gap:5px;padding:0 12px 13px;color:#f7e9c7">{{ t('sfxVolume') }}: {{ volumePercent(audio.sfxVolume()) }}%<input type="range" min="0" max="100" [value]="volumePercent(audio.sfxVolume())" (input)="setSfxVolume($any($event.target).value)" /></label>
         <div class="cosmetic-settings">
-          <strong>Temi musicali</strong>
+          <strong>{{ t('musicThemes') }}</strong>
           <div class="cosmetic-settings__options">
             @for (pack of audio.audioPacks; track pack.id) {
               <button type="button" class="cosmetic-settings__option" [class.cosmetic-settings__option--selected]="activeAudioPack() === pack.id" [disabled]="!ownsAudioPack(pack.id)" (click)="selectAudioPack(pack.id)">
-                <span>{{ pack.label }}</span><small>{{ ownsAudioPack(pack.id) ? (activeAudioPack() === pack.id ? 'SELEZIONATO' : 'DISPONIBILE') : 'BLOCCATO · SHOP' }}</small>
+                <span>{{ pack.label }}</span><small>{{ ownsAudioPack(pack.id) ? (activeAudioPack() === pack.id ? t('selected') : t('available')) : t('lockedShop') }}</small>
               </button>
             }
           </div>
         </div>
         @if (!production) {
           <ui-setting-box type="service" [title]="t('gameService')" [subtitle]="gameServiceModeLabel()" [checked]="gameState.isMockMode()" (toggled)="toggleService()"></ui-setting-box>
-          <ui-setting-box type="task" title="URL diretto senza boot" [subtitle]="directRouteAccessLabel()" [checked]="directRouteAccess.enabled()" (toggled)="toggleDirectRouteAccess()"></ui-setting-box>
+          <ui-setting-box type="task" [title]="t('directUrl')" [subtitle]="directRouteAccessLabel()" [checked]="directRouteAccess.enabled()" (toggled)="toggleDirectRouteAccess()"></ui-setting-box>
         }
-        @if (audioDebugAvailable) { <div class="settings-links"><ui-button variant="complementary" (pressed)="openAudioDebug()">Audio Debug / Sound Test</ui-button></div> }
+        @if (audioDebugAvailable) { <div class="settings-links"><ui-button variant="complementary" (pressed)="openAudioDebug()">{{ t('audioDebug') }}</ui-button></div> }
       </ui-panel>
 
-      <ui-panel [variant]="'primary'" title="Tema grafico" >
+      <ui-panel [variant]="'primary'" [title]="t('visualTheme')" >
         <div class="cosmetic-settings__options">
           @for (set of visualSets; track set) {
             <button type="button" class="cosmetic-settings__option cosmetic-settings__option--visual" [class.cosmetic-settings__option--selected]="activeVisualSet() === set" [disabled]="!ownsVisualSet(set)" (click)="selectVisualSet(set)">
               <img [src]="'assets/game/bg/bg-set' + set + '.png'" alt="" />
-              <span>{{ visualSetNames[set] }}</span><small>{{ ownsVisualSet(set) ? (activeVisualSet() === set ? 'SELEZIONATO' : 'DISPONIBILE') : 'BLOCCATO · SHOP' }}</small>
+              <span>{{ visualSetNames[set] }}</span><small>{{ ownsVisualSet(set) ? (activeVisualSet() === set ? t('selected') : t('available')) : t('lockedShop') }}</small>
             </button>
           }
         </div>
       </ui-panel>
 
-      <ui-panel [variant]="'primary'" title="Ripristina tutorial">
-        <p class="s-desc-title">Ripristina solo le spiegazioni: progressi, stelle, punteggi e salvataggi non vengono modificati.</p>
+      <ui-panel [variant]="'primary'" [title]="t('resetTutorials')">
+        <p class="s-desc-title">{{ t('resetTutorialsDescription') }}</p>
+        <div class="settings-links"><ui-button variant="complementary" (pressed)="showBasicTutorial.set(true)">{{ t('tutorialWizardReplay') }}</ui-button></div>
         <div class="settings-links">
-          <ui-button variant="secondary" (pressed)="resetTutorialMode('adventure')">Ripristina Avventura</ui-button>
-          <ui-button variant="secondary" (pressed)="resetTutorialMode('time-attack')">Ripristina Time Attack</ui-button>
-          <ui-button variant="secondary" (pressed)="resetTutorialMode('free')">Ripristina Free</ui-button>
-          <ui-button variant="complementary" (pressed)="resetAllTutorials()">Ripristina tutti i tutorial</ui-button>
+          <ui-button variant="secondary" (pressed)="resetTutorialMode('adventure')">{{ t('resetAdventure') }}</ui-button>
+          <ui-button variant="secondary" (pressed)="resetTutorialMode('time-attack')">{{ t('resetTimeAttack') }}</ui-button>
+          <ui-button variant="secondary" (pressed)="resetTutorialMode('free')">{{ t('resetFree') }}</ui-button>
+          <ui-button variant="complementary" (pressed)="resetAllTutorials()">{{ t('resetAllTutorials') }}</ui-button>
         </div>
         <div class="settings-links">
           @for (tutorial of effectTutorial.tutorialEntries(); track tutorial.id) {
             <ui-button variant="secondary" [disabled]="!tutorial.seen" (pressed)="resetTutorial(tutorial.id)">
-              {{ tutorial.seen ? 'Ripristina' : 'Da mostrare' }} · {{ tutorial.title }}<br /><small>{{ tutorial.levelLabel }}</small>
+              {{ tutorial.seen ? t('reset') : t('toShow') }} · {{ t('tutorial.' + tutorial.id + '.title', tutorial.title) }}<br /><small>{{ t('tutorialAvailability') }}</small>
             </ui-button>
           }
         </div>
       </ui-panel>
+      @if (showBasicTutorial()) { <app-game-tutorial-wizard [preview]="true" (completed)="showBasicTutorial.set(false)" /> }
 
-      <ui-panel [variant]="'primary'" title="Traguardi">
+      <ui-panel [variant]="'primary'" [title]="t('achievements')">
         <div class="settings-links">
           <ui-button variant="complementary" [disabled]="resettingAwards()" (pressed)="resetClaimedAwards()">
-            {{ resettingAwards() ? 'Ripristino premi...' : 'Ripristina premi ritirati' }}
+            {{ resettingAwards() ? t('resettingAwards') : t('resetClaimedAwards') }}
           </ui-button>
         @if (!production) {
           <ui-button variant="complementary" (pressed)="nav.go('utils/component-atlas-icon')" >{{ t('support') }}</ui-button>
-          <ui-button variant="complementary" (pressed)="boostAllStatistics()">+50 statistiche</ui-button>
+          <ui-button variant="complementary" (pressed)="boostAllStatistics()">+50 {{ t('statistics') }}</ui-button>
           <ui-button variant="complementary" (pressed)="boostPlayerResources()">+2000 coin +500 gem +500 dust</ui-button>
         }
         <ui-button variant="complementary" [disabled]="resettingProgress()" (pressed)="resetUserProgress()">{{ resettingProgress() ? t('resettingProgress') : t('resetProgress') }}</ui-button>
         </div>
       </ui-panel>
 
-      <ui-panel [variant]="'primary'" title="Privacy e account">
+      <ui-panel [variant]="'primary'" [title]="t('privacyAccount')">
         <div class="settings-links">
-          <a href="https://pd-game-rdn.web.app/privacy.html" target="_blank" rel="noopener noreferrer">Informativa sulla privacy</a>
-          <a href="https://pd-game-rdn.web.app/delete-account.html" target="_blank" rel="noopener noreferrer">Richiedi la cancellazione dell'account e dei dati</a>
-          <a href="mailto:passionanddreams.games@gmail.com?subject=GEARITHM%20-%20Supporto">Contatta il supporto</a>
+          <a href="https://pd-game-rdn.web.app/privacy.html" target="_blank" rel="noopener noreferrer">{{ t('privacyPolicy') }}</a>
+          <a href="https://pd-game-rdn.web.app/delete-account.html" target="_blank" rel="noopener noreferrer">{{ t('deleteAccount') }}</a>
+          <a href="mailto:passionanddreams.games@gmail.com?subject=GEARITHM%20-%20Supporto">{{ t('contactSupport') }}</a>
         </div>
       </ui-panel>
 
@@ -127,20 +130,20 @@ import { AudioService } from "../../core/audio/audio.service";
       </div>
       
       @if (isAdmin()) {
-        <ui-panel [variant]="'primary'" title="Strumenti amministratore">
+        <ui-panel [variant]="'primary'" [title]="t('adminTools')">
           <div class="settings-links">
-            <ui-button variant="complementary" (pressed)="nav.go('/utils/rnd-solutions/adventure')">Soluzioni Avventura</ui-button>
-            <ui-button variant="complementary" (pressed)="nav.go('/utils/rnd-solutions/time-attack')">Soluzioni Time Attack</ui-button>
-            <ui-button variant="complementary" (pressed)="nav.go('/utils/rnd-effects/adventure')">Effetti livelli Avventura</ui-button>
-            <ui-button variant="complementary" (pressed)="nav.go('/utils/rnd-effects/time-attack')">Effetti livelli Time Attack</ui-button>
-            <ui-button variant="complementary" [disabled]="adminLevelActionPending()" (pressed)="resetRdnLevels()">Resetta livelli RDN</ui-button>
-            <ui-button variant="complementary" [disabled]="adminLevelActionPending()" (pressed)="unlockAllRdnLevels()">Abilita tutti i livelli RDN</ui-button>
+            <ui-button variant="complementary" (pressed)="nav.go('/utils/rnd-solutions/adventure')">{{ t('adventureSolutions') }}</ui-button>
+            <ui-button variant="complementary" (pressed)="nav.go('/utils/rnd-solutions/time-attack')">{{ t('timeAttackSolutions') }}</ui-button>
+            <ui-button variant="complementary" (pressed)="nav.go('/utils/rnd-effects/adventure')">{{ t('adventureEffects') }}</ui-button>
+            <ui-button variant="complementary" (pressed)="nav.go('/utils/rnd-effects/time-attack')">{{ t('timeAttackEffects') }}</ui-button>
+            <ui-button variant="complementary" [disabled]="adminLevelActionPending()" (pressed)="resetRdnLevels()">{{ t('resetRdnLevels') }}</ui-button>
+            <ui-button variant="complementary" [disabled]="adminLevelActionPending()" (pressed)="unlockAllRdnLevels()">{{ t('unlockRdnLevels') }}</ui-button>
             @if (effectPlaygroundAvailable()) { <ui-button variant="complementary" (pressed)="openEffectPlayground()">🧪 Effect Playground</ui-button> }
           </div>
         </ui-panel>
       }
 	  <div class="settings-links">
-	  <small>Version: v1.0.20</small>
+      <small>{{ t('version') }}: v1.0.20</small>
       <small>ID: 460003500F73289</small>
 	  </div>
     </div>
@@ -179,17 +182,18 @@ export class SettingsPage {
   readonly activeVisualSet = computed(() => selectedVisualSet(this.gameState.progress()));
   readonly activeAudioPack = computed(() => selectedAudioPack(this.gameState.progress()));
   readonly isAdmin = computed(() => this.gameState.player()?.role === 'admin');
-  readonly gameServiceModeLabel = computed(() => this.gameState.isMockMode() ? 'Mock' : 'Remote');
-  readonly directRouteAccessLabel = computed(() => this.directRouteAccess.enabled() ? 'Accesso diretto attivo' : 'Passa da boot');
+  readonly gameServiceModeLabel = computed(() => this.gameState.isMockMode() ? this.t('mock') : this.t('remote'));
+  readonly directRouteAccessLabel = computed(() => this.directRouteAccess.enabled() ? this.t('directAccessOn') : this.t('goThroughBoot'));
   readonly resettingProgress = signal(false);
   readonly resettingAwards = signal(false);
+  readonly showBasicTutorial = signal(false);
   readonly adminLevelActionPending = signal(false);
   readonly effectPlaygroundAvailable = computed(() => this.isAdmin());
   readonly audioDebugAvailable = !environment.production;
   readonly production = environment.production;
 
-  t(key: string): string {
-    return this.language.t(key);
+  t(key: string, fallback?: string): string {
+    return this.language.t(key, fallback);
   }
 
   toggleMusic(): void {
@@ -267,7 +271,7 @@ export class SettingsPage {
   }
 
   async resetClaimedAwards(): Promise<void> {
-    if (this.resettingAwards() || !window.confirm("Ripristinare tutti i premi ritirati? Potranno essere raccolti di nuovo se il relativo traguardo è già completato.")) {
+    if (this.resettingAwards() || !window.confirm(this.t('resetAwardsConfirmation'))) {
       return;
     }
 
@@ -300,7 +304,7 @@ export class SettingsPage {
   }
   resetTutorial(id: string): void { this.effectTutorial.resetTutorial(id); }
   resetTutorialMode(mode: "adventure" | "time-attack" | "free"): void { this.effectTutorial.resetMode(mode); }
-  resetAllTutorials(): void { if (window.confirm("Ripristinare tutti i tutorial? I progressi di gioco non verranno modificati.")) this.effectTutorial.resetAll(); }
+  resetAllTutorials(): void { if (window.confirm(this.t('resetTutorialsConfirmation'))) this.effectTutorial.resetAll(); }
 
   private updateRdnLevelAccess(level: number): void {
     if (!this.isAdmin() || this.adminLevelActionPending()) return;

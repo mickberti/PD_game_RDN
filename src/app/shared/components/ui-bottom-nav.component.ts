@@ -8,6 +8,7 @@ import { GameStateService } from "../../core/services/state/game-state.service";
 import { AwardProgressionService } from "../../core/services/progression/award-progression.service";
 import { DailyLoginAwardService } from "../../core/services/progression/daily-login-award.service";
 import { TimeService } from "../../core/services/utils/time.service";
+import { LanguageService } from "../../core/services/app/i18n/language.service";
 
 @Component({
   selector: "ui-bottom-nav",
@@ -16,7 +17,7 @@ import { TimeService } from "../../core/services/utils/time.service";
   template: `<nav class="bottom-nav">
   @for (nav of theme.bottomNav(); track nav.id) {
 	
-    <a [routerLink]="nav.route" [routerLinkActive]="nav.active" [attr.aria-label]="nav.title">
+    <a [routerLink]="nav.route" [routerLinkActive]="nav.active" [attr.aria-label]="i18n.t('nav.' + nav.id, nav.title)">
 	  <span class="badge" *ngIf="nav.id === 'reward' ? hasClaimableAwards() : nav.badge">!</span>
 	  <div class="nav-sprite">
 	  	<ui-sprite [frame]="nav.frame" />
@@ -27,6 +28,7 @@ import { TimeService } from "../../core/services/utils/time.service";
 })
 export class UIBottomNavComponent {
 	readonly theme = inject(ThemeService);
+	readonly i18n = inject(LanguageService);
 	readonly nav = inject(AppNavigationService);
 	private readonly state = inject(GameStateService);
 	private readonly awardProgression = inject(AwardProgressionService);

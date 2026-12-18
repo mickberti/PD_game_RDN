@@ -6,6 +6,7 @@ import {
   IonCardTitle,
 } from '@ionic/angular/standalone';
 import { GameStateService } from '../../core/services/state/game-state.service';
+import { LanguageService } from '../../core/services/app/i18n/language.service';
 
 
 
@@ -26,15 +27,15 @@ import { GameStateService } from '../../core/services/state/game-state.service';
 	  <div class="header-row">
 	    <div class="title-row">
 	      <ion-avatar class="user-avatar" aria-hidden="true">
-	        <img [src]="avatarUrl()" alt="Icona utente" loading="lazy" referrerpolicy="no-referrer" />
+	        <img [src]="avatarUrl()" [alt]="i18n.t('userIcon')" loading="lazy" referrerpolicy="no-referrer" />
 	      </ion-avatar>
 	      <ion-card-title>{{ displayName() }}</ion-card-title>
 	    </div>
 	  </div>
-	  <div class="currency-row" aria-label="Valute giocatore">
-        Monete {{ coins() }} ·
-        Gems {{ gems() }} ·
-        Stars {{ dusts() }}
+	  <div class="currency-row" [attr.aria-label]="i18n.t('playerCurrencies')">
+        {{ i18n.t('reward.coins') }} {{ coins() }} ·
+        {{ i18n.t('reward.gems') }} {{ gems() }} ·
+        {{ i18n.t('reward.stars') }} {{ dusts() }}
       </div>
       </ion-card-content>
     </ion-card>
@@ -122,6 +123,7 @@ import { GameStateService } from '../../core/services/state/game-state.service';
 })
 export class UserStatCardComponent {
   private readonly gameState = inject(GameStateService);
+  readonly i18n = inject(LanguageService);
 
   //readonly progress = this.gameState.progress;
   readonly displayName = this.gameState.displayName;

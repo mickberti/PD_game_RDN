@@ -8,6 +8,7 @@ import { UIProgressStarsComponent } from "../../basic/ui-progress-stars.componen
 import { UiSpriteComponent } from "../../basic/ui-sprite.component";
 import { ModeMasteryProgressionService } from "../../../core/services/progression/mode-mastery-progression.service";
 import { RDN_MAX_LEVEL } from "../../../core/game/phaser/config/levels.config";
+import { LanguageService } from "../../../core/services/app/i18n/language.service";
 
 @Component({
   selector: "ui-mode-box",
@@ -20,18 +21,18 @@ import { RDN_MAX_LEVEL } from "../../../core/game/phaser/config/levels.config";
         <ui-progress-stars *ngIf="mode.id !== 'free'" class="mode-item__mastery" [gameModeLevel]="playableLevel()" direction="vertical" />
         <div class="mode-item__overlay">
           <div class="mode-item__copy">
-            <span class="mode-item__status" *ngIf="!active()">Non disponibile</span>
-            <strong>{{ mode.title }}</strong>
-            <span>{{ mode.description }}</span>
+            <span class="mode-item__status" *ngIf="!active()">{{ i18n.t('notAvailable') }}</span>
+            <strong>{{ i18n.t('mode.' + mode.id + '.title', mode.title) }}</strong>
+            <span>{{ i18n.t('mode.' + mode.id + '.description', mode.description) }}</span>
             @if (mode.id !== "free") {
-              <span class="mode-item__level">Livello {{ playableLevel() }} / {{ maxLevel }}</span>
+              <span class="mode-item__level">{{ i18n.t('level') }} {{ playableLevel() }} / {{ maxLevel }}</span>
               <span class="mode-item__stars">★ {{ totalStars() }} / {{ maxLevel * 3 }}</span>
               <ui-progress-bar *ngIf="progress() as itemProgress" direction="horizontal" [progress]="itemProgress" />
             }
           </div>
         </div>
       </button>
-      <button *ngIf="supportsLevelSelection()" type="button" class="mode-item__levels" [disabled]="!active()" (click)="selectLevels.emit(mode)" aria-label="Scegli un livello">
+      <button *ngIf="supportsLevelSelection()" type="button" class="mode-item__levels" [disabled]="!active()" (click)="selectLevels.emit(mode)" [attr.aria-label]="i18n.t('chooseLevel')">
         <ui-sprite [frame]="{ name: 'icon-sort-scroll', effect: 'none' }" [showScale]="false" [allowUpscale]="true" />
       </button>
     </article>
@@ -107,6 +108,7 @@ export class ModeBoxComponent {
   @Output() selectLevels = new EventEmitter<ModeItem>();
 
   private readonly state = inject(GameStateService);
+  readonly i18n = inject(LanguageService);
   private readonly masteryProgression = inject(ModeMasteryProgressionService);
   readonly maxLevel = RDN_MAX_LEVEL;
 

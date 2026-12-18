@@ -23,6 +23,7 @@ import { RDN_MAX_LEVEL } from "../../core/game/phaser/config/levels.config";
 import { PuzzleDifficulty } from "../../core/game/phaser/puzzle.types";
 import { FreeEffectSelections } from "../../core/models/gameplay-session.model";
 import { AudioService } from "../../core/audio/audio.service";
+import { LanguageService } from "../../core/services/app/i18n/language.service";
 
 const ACTIVE_GAME_MODE_IDS = new Set(["adventure", "time-attack", "free", "ranked"]);
 
@@ -43,7 +44,7 @@ interface LevelPickerItem {
   template: `
     <ion-header>
       <ion-toolbar>
-        <ui-header title="Settings" backPath="/hub"></ui-header>
+        <ui-header [title]="i18n.t('gameModes')" backPath="/hub"></ui-header>
       </ion-toolbar>
     </ion-header>
 
@@ -51,42 +52,42 @@ interface LevelPickerItem {
       <div class="screen hub-screen">
         @if (state.hasProgressSyncConflict()) {
           <div class="hub-connection-message" role="alert">
-            <p>Progressi diversi su un altro dispositivo. Scegli quali dati conservare prima di continuare.</p>
-            <button type="button" class="hub-recovery-button" (click)="openRecoveryConfirmation()">Confronta progressi</button>
+            <p>{{ i18n.t('progressConflict') }}</p>
+            <button type="button" class="hub-recovery-button" (click)="openRecoveryConfirmation()">{{ i18n.t('compareProgress') }}</button>
           </div>
         } @else if (connectionMessage()) {
-          <p class="hub-connection-message" role="alert">{{ connectionMessage() }}</p>
+          <p class="hub-connection-message" role="alert">{{ i18n.t(connectionMessage()!) }}</p>
         } @else if (state.hasPendingProgressSync()) {
-          <p class="hub-connection-message hub-connection-message--pending" role="status"><ion-icon [icon]="saveOutline" aria-hidden="true" />Progressi sul dispositivo in attesa di sincronizzazione.</p>
+          <p class="hub-connection-message hub-connection-message--pending" role="status"><ion-icon [icon]="saveOutline" aria-hidden="true" />{{ i18n.t('pendingSync') }}</p>
         }
         @if (showRecoveryConfirmation()) {
           <div class="level-picker-backdrop" role="presentation">
-            <section class="level-picker" role="dialog" aria-modal="true" aria-label="Risolvi conflitto progressi">
-              <h2>Scegli i progressi da conservare</h2>
-              <p>Su questo dispositivo: {{ formatProgressDate(state.progress().lastUpdatedAt) }}</p>
+            <section class="level-picker" role="dialog" aria-modal="true" [attr.aria-label]="i18n.t('resolveConflict')">
+              <h2>{{ i18n.t('chooseProgress') }}</h2>
+              <p>{{ i18n.t('onDevice') }}: {{ formatProgressDate(state.progress().lastUpdatedAt) }}</p>
               @if (cloudProgressPreview(); as preview) {
-                <p>Nel cloud: {{ preview.exists ? formatProgressDate(preview.progress.lastUpdatedAt) : 'nessun salvataggio' }}</p>
-                <p>I dati non scelti saranno sostituiti.</p>
+                <p>{{ i18n.t('inCloud') }}: {{ preview.exists ? formatProgressDate(preview.progress.lastUpdatedAt) : i18n.t('noSave') }}</p>
+                <p>{{ i18n.t('unchosenReplaced') }}</p>
               } @else if (recoveringConflict()) {
-                <p>Caricamento del salvataggio cloud...</p>
+                <p>{{ i18n.t('loadingCloudSave') }}</p>
               }
               @if (recoveryChoice() === 'local') {
-                <p>Confermi la sostituzione dei progressi cloud con quelli di questo dispositivo?</p>
+                <p>{{ i18n.t('confirmLocalProgress') }}</p>
               } @else if (recoveryChoice() === 'cloud') {
-                <p>Confermi la sostituzione dei progressi di questo dispositivo con quelli cloud?</p>
+                <p>{{ i18n.t('confirmCloudProgress') }}</p>
               }
-              @if (recoveryError()) { <p role="alert">{{ recoveryError() }}</p> }
+              @if (recoveryError()) { <p role="alert">{{ i18n.t(recoveryError()!) }}</p> }
               <div class="hub-recovery-actions">
-                <button type="button" [disabled]="recoveringConflict()" (click)="closeRecoveryConfirmation()">Annulla</button>
+                <button type="button" [disabled]="recoveringConflict()" (click)="closeRecoveryConfirmation()">{{ i18n.t('cancel') }}</button>
                 @if (!cloudProgressPreview()) {
-                  <button type="button" [disabled]="recoveringConflict()" (click)="refreshCloudProgressPreview()">Riprova lettura cloud</button>
+                  <button type="button" [disabled]="recoveringConflict()" (click)="refreshCloudProgressPreview()">{{ i18n.t('retryCloudRead') }}</button>
                 }
                 @if (recoveryChoice()) {
-                  <button type="button" [disabled]="recoveringConflict()" (click)="recoveryChoice.set(null)">Indietro</button>
-                  <button type="button" [disabled]="recoveringConflict() || !cloudProgressPreview()" (click)="confirmRecoveryChoice()">Conferma</button>
+                  <button type="button" [disabled]="recoveringConflict()" (click)="recoveryChoice.set(null)">{{ i18n.t('back') }}</button>
+                  <button type="button" [disabled]="recoveringConflict() || !cloudProgressPreview()" (click)="confirmRecoveryChoice()">{{ i18n.t('confirm') }}</button>
                 } @else {
-                  <button type="button" [disabled]="recoveringConflict() || !cloudProgressPreview()" (click)="recoveryChoice.set('cloud')">Mantieni dati cloud</button>
-                  <button type="button" [disabled]="recoveringConflict() || !cloudProgressPreview()" (click)="recoveryChoice.set('local')">Mantieni dati locali</button>
+                  <button type="button" [disabled]="recoveringConflict() || !cloudProgressPreview()" (click)="recoveryChoice.set('cloud')">{{ i18n.t('keepCloud') }}</button>
+                  <button type="button" [disabled]="recoveringConflict() || !cloudProgressPreview()" (click)="recoveryChoice.set('local')">{{ i18n.t('keepLocal') }}</button>
                 }
               </div>
             </section>
@@ -114,14 +115,14 @@ interface LevelPickerItem {
 
         @if (levelPickerMode(); as mode) {
           <div class="level-picker-backdrop" role="presentation" (click)="closeLevelPicker()">
-            <section class="level-picker" role="dialog" aria-modal="true" [attr.aria-label]="'Livelli ' + mode.title" (click)="$event.stopPropagation()">
+            <section class="level-picker" role="dialog" aria-modal="true" [attr.aria-label]="i18n.t('levels') + ' ' + i18n.t('mode.' + mode.id + '.title', mode.title)" (click)="$event.stopPropagation()">
               <header class="level-picker__header">
                 <div>
-                  <span>SELEZIONA LIVELLO</span>
-                  <h2>{{ mode.title }}</h2>
-                  <p>★ {{ totalStars(mode) }} / {{ maxGameStars }} stelle raccolte</p>
+                  <span>{{ i18n.t('selectLevel') }}</span>
+                  <h2>{{ i18n.t('mode.' + mode.id + '.title', mode.title) }}</h2>
+                  <p>★ {{ totalStars(mode) }} / {{ maxGameStars }} {{ i18n.t('starsCollected') }}</p>
                 </div>
-                <button type="button" class="level-picker__close" (click)="closeLevelPicker()" aria-label="Chiudi selettore livelli">×</button>
+                <button type="button" class="level-picker__close" (click)="closeLevelPicker()" [attr.aria-label]="i18n.t('closeLevelPicker')">×</button>
               </header>
               <div class="level-picker__grid">
                 @for (level of levelsFor(mode); track level.number) {
@@ -131,7 +132,7 @@ interface LevelPickerItem {
                     [class.level-picker__level--locked]="!level.unlocked"
                     [disabled]="!level.unlocked"
                     (click)="openLevel(mode, level.number)"
-                    [attr.aria-label]="level.unlocked ? 'Gioca livello ' + level.number : 'Livello ' + level.number + ' bloccato'"
+                    [attr.aria-label]="level.unlocked ? i18n.t('playLevel') + ' ' + level.number : i18n.t('level') + ' ' + level.number + ' ' + i18n.t('locked')"
                   >
                     <strong>{{ level.number }}</strong>
                     <span>{{ level.unlocked ? starLabel(level.stars) : '🔒' }}</span>
@@ -143,12 +144,12 @@ interface LevelPickerItem {
         }
         @if (freeMode(); as mode) {
           <div class="level-picker-backdrop" role="presentation" (click)="freeMode.set(null)">
-            <section class="level-picker free-picker" role="dialog" aria-modal="true" aria-label="Impostazioni partita Free" (click)="$event.stopPropagation()">
-              <header class="level-picker__header"><div><span>MODALITÀ FREE</span><h2>Configura la sfida</h2><p>Partite illimitate, senza vite.</p></div><ui-button-sprite class="level-picker__close" styleClass="popup-close-button" size="md" [frame]="{ name: 'icon-close-large', effect: 'none' }" (pressed)="freeMode.set(null)" ariaLabel="Chiudi impostazioni Free" /></header>
+            <section class="level-picker free-picker" role="dialog" aria-modal="true" [attr.aria-label]="i18n.t('freeSettings')" (click)="$event.stopPropagation()">
+              <header class="level-picker__header"><div><span>{{ i18n.t('freeMode') }}</span><h2>{{ i18n.t('configureChallenge') }}</h2><p>{{ i18n.t('unlimitedGames') }}</p></div><ui-button-sprite class="level-picker__close" styleClass="popup-close-button" size="md" [frame]="{ name: 'icon-close-large', effect: 'none' }" (pressed)="freeMode.set(null)" [ariaLabel]="i18n.t('closeFreeSettings')" /></header>
               <section class="free-picker__section" aria-labelledby="free-spheres-label">
-                <div class="free-picker__heading"><span id="free-spheres-label">SFERE OPERATIVE</span><strong>{{ freeSlotCount() }}</strong></div>
+                <div class="free-picker__heading"><span id="free-spheres-label">{{ i18n.t('operationalSpheres') }}</span><strong>{{ freeSlotCount() }}</strong></div>
                 <div class="free-picker__tick-labels" aria-hidden="true">@for (count of freeSlotCounts; track count) { <span [class.free-picker__tick-label--selected]="freeSlotCount() === count">{{ count }}</span> }</div>
-                <ion-range class="free-picker__range" [min]="4" [max]="9" [step]="1" [snaps]="true" [ticks]="true" [value]="freeSlotCount()" (ionChange)="onFreeSlotCountChange($event)" aria-label="Numero di sfere operative"></ion-range>
+                <ion-range class="free-picker__range" [min]="4" [max]="9" [step]="1" [snaps]="true" [ticks]="true" [value]="freeSlotCount()" (ionChange)="onFreeSlotCountChange($event)" [attr.aria-label]="i18n.t('sphereCount')"></ion-range>
               </section>
 
 
@@ -161,18 +162,18 @@ interface LevelPickerItem {
 
 
               <section class="free-picker__section" aria-labelledby="free-effects-label">
-                <div class="free-picker__heading"><span id="free-effects-label">EFFETTI ATTIVI</span><strong>{{ enabledEffectCount() }}/3</strong></div>
-                <div class="free-picker__effects" role="group" aria-label="Categorie di effetti">
-                  @for (effect of freeEffectOptions; track effect.key) { <button type="button" class="free-picker__effect" [class.free-picker__effect--enabled]="freeEffectSelections()[effect.key]" [attr.aria-pressed]="freeEffectSelections()[effect.key]" (click)="toggleFreeEffect(effect.key)"><span>{{ effect.label }}</span><small>{{ freeEffectSelections()[effect.key] ? 'ON' : 'OFF' }}</small></button> }
+                <div class="free-picker__heading"><span id="free-effects-label">{{ i18n.t('activeEffects') }}</span><strong>{{ enabledEffectCount() }}/3</strong></div>
+                <div class="free-picker__effects" role="group" [attr.aria-label]="i18n.t('effectCategories')">
+                  @for (effect of freeEffectOptions; track effect.key) { <button type="button" class="free-picker__effect" [class.free-picker__effect--enabled]="freeEffectSelections()[effect.key]" [attr.aria-pressed]="freeEffectSelections()[effect.key]" (click)="toggleFreeEffect(effect.key)"><span>{{ i18n.t('effectCategory.' + effect.key, effect.label) }}</span><small>{{ i18n.t(freeEffectSelections()[effect.key] ? 'on' : 'off') }}</small></button> }
                 </div>
               </section>
               <section class="free-picker__section" aria-labelledby="free-difficulty-label">
-                <div class="free-picker__heading"><span id="free-difficulty-label">DIFFICOLTÀ</span><strong>{{ freeDifficulty() }}</strong></div>
-                <div class="free-picker__difficulty-labels" aria-hidden="true">@for (difficulty of freeDifficulties; track difficulty) { <span [class.free-picker__difficulty-label--selected]="freeDifficulty() === difficulty">{{ difficulty }}</span> }</div>
-                <ion-range class="free-picker__range" [min]="0" [max]="3" [step]="1" [snaps]="true" [ticks]="true" [value]="freeDifficultyIndex()" (ionChange)="onFreeDifficultyChange($event)" aria-label="Difficoltà"></ion-range>
+                <div class="free-picker__heading"><span id="free-difficulty-label">{{ i18n.t('difficulty') }}</span><strong>{{ i18n.t(freeDifficulty()) }}</strong></div>
+                <div class="free-picker__difficulty-labels" aria-hidden="true">@for (difficulty of freeDifficulties; track difficulty) { <span [class.free-picker__difficulty-label--selected]="freeDifficulty() === difficulty">{{ i18n.t(difficulty) }}</span> }</div>
+                <ion-range class="free-picker__range" [min]="0" [max]="3" [step]="1" [snaps]="true" [ticks]="true" [value]="freeDifficultyIndex()" (ionChange)="onFreeDifficultyChange($event)" [attr.aria-label]="i18n.t('difficulty')"></ion-range>
                 <p class="free-picker__description">{{ freeDescription(freeDifficulty()) }}</p>
               </section>
-              <button type="button" class="free-picker__start" (click)="startFree(mode)">INIZIA PARTITA</button>
+              <button type="button" class="free-picker__start" (click)="startFree(mode)">{{ i18n.t('startGame') }}</button>
             </section>
           </div>
         }
@@ -244,6 +245,7 @@ export class HubPage {
   private readonly audio = inject(AudioService);
   readonly theme = inject(ThemeService);
   readonly nav = inject(AppNavigationService);
+  readonly i18n = inject(LanguageService);
   readonly floating = inject(FloatingNavigationService);
   readonly state = inject(GameStateService);
   private readonly progressService = inject(ProgressService);
@@ -299,7 +301,7 @@ export class HubPage {
   onFreeSlotCountChange(event: Event): void { this.freeSlotCount.set(Number((event as CustomEvent<{ value: number }>).detail.value)); }
   onFreeDifficultyChange(event: Event): void { this.freeDifficulty.set(this.freeDifficulties[Math.round(Number((event as CustomEvent<{ value: number }>).detail.value))] ?? "EASY"); }
   toggleFreeEffect(effect: keyof FreeEffectSelections): void { this.freeEffectSelections.update((selections) => ({ ...selections, [effect]: !selections[effect] })); }
-  freeDescription(difficulty: PuzzleDifficulty): string { return difficulty === "EASY" ? "Soluzioni brevi" : difficulty === "NORMAL" ? "Segni misti e DIV2" : difficulty === "HARD" ? "Piu flussi e DIV3" : "Massima complessita"; }
+  freeDescription(difficulty: PuzzleDifficulty): string { return this.i18n.t(`freeDescription${difficulty}`); }
 
   openLevelPicker(mode: ModeItem): void {
     if (mode.disabled) return;
@@ -371,12 +373,12 @@ export class HubPage {
   private async canStartOnline(): Promise<boolean> {
     if (this.checkingConnection) return false;
     if (this.state.hasProgressSyncConflict()) {
-      this.connectionMessage.set('Progressi diversi su un altro dispositivo. La sincronizzazione richiede una verifica prima di continuare.');
+      this.connectionMessage.set('syncConflictMessage');
       return false;
     }
     const uid = this.state.user()?.uid;
     if (!uid || (typeof navigator !== 'undefined' && !navigator.onLine)) {
-      this.connectionMessage.set('Connessione necessaria per iniziare. Riprova quando sei online.');
+      this.connectionMessage.set('connectionRequired');
       return false;
     }
 
@@ -386,7 +388,7 @@ export class HubPage {
       if (this.state.hasPendingProgressSync()) {
         await this.state.persistProgressNow();
         if (this.state.hasPendingProgressSync()) {
-          this.connectionMessage.set('Sincronizzazione dei progressi ancora in corso. Riprova tra poco.');
+          this.connectionMessage.set('syncPendingRetry');
           return false;
         }
       }
@@ -394,8 +396,8 @@ export class HubPage {
       return true;
     } catch {
       this.connectionMessage.set(this.state.hasProgressSyncConflict()
-        ? 'Progressi diversi su un altro dispositivo. La sincronizzazione richiede una verifica prima di continuare.'
-        : 'Connessione a Firebase non disponibile. I progressi locali restano sul dispositivo; riprova più tardi.');
+        ? 'syncConflictMessage'
+        : 'firebaseUnavailable');
       return false;
     } finally {
       this.checkingConnection = false;
@@ -405,8 +407,8 @@ export class HubPage {
   formatProgressDate(value: string): string {
     const date = new Date(value);
     return Number.isFinite(date.getTime()) && date.getTime() > 0
-      ? new Intl.DateTimeFormat('it-IT', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
-      : 'data non disponibile';
+      ? new Intl.DateTimeFormat(this.i18n.activeLanguage(), { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+      : this.i18n.t('dateUnavailable');
   }
 
   async openRecoveryConfirmation(): Promise<void> {
@@ -434,7 +436,7 @@ export class HubPage {
       if (this.state.user()?.uid !== uid || !this.showRecoveryConfirmation()) return;
       this.cloudProgressPreview.set(preview);
     } catch {
-      this.recoveryError.set('Impossibile leggere i progressi cloud. Controlla la connessione e riprova.');
+      this.recoveryError.set('cloudReadError');
     } finally {
       this.recoveringConflict.set(false);
     }
@@ -458,9 +460,9 @@ export class HubPage {
       if (error instanceof Error && error.message === 'PROGRESS_SYNC_CONFLICT') {
         this.cloudProgressPreview.set(null);
         this.recoveryChoice.set(null);
-        this.recoveryError.set('Il salvataggio cloud è cambiato. Rileggilo prima di scegliere.');
+        this.recoveryError.set('cloudChanged');
       } else {
-        this.recoveryError.set('Impossibile risolvere il conflitto. Controlla la connessione e riprova.');
+        this.recoveryError.set('resolveError');
       }
     } finally {
       this.recoveringConflict.set(false);
@@ -472,7 +474,7 @@ export class HubPage {
   }
 
   eventPrimaryLabel(event: GameEvent): string {
-    return this.isEventAlreadyActive(event) ? "Evento acquistato" : "Acquista evento";
+    return this.isEventAlreadyActive(event) ? this.i18n.t('eventPurchased') : this.i18n.t('buyEvent');
   }
 
   isEventAlreadyActive(event: GameEvent): boolean {

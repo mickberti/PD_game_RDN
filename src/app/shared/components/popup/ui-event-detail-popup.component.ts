@@ -8,13 +8,15 @@ import { UIButtonSpriteComponent } from '../../basic/ui-button-sprite.component'
 import { UIPanelComponent } from '../../basic/ui-panel.component';
 import { UiSpriteComponent } from '../../basic/ui-sprite.component';
 import { rewardFrame, rewardLabel, rewardRange, ruleFrame, ruleLabel as configuredRuleLabel } from '../../../core/services/inventory/rewards/reward-display-policy';
+import { LanguageService } from '../../../core/services/app/i18n/language.service';
+import { inject } from '@angular/core';
 
 @Component({
   selector: 'ui-event-detail-popup',
   standalone: true,
   imports: [CommonModule, UIPanelComponent, UIButtonComponent, UIButtonSpriteComponent, UiSpriteComponent, UIPillComponent],
   template: `
-    <div class="modal-backdrop" role="dialog" aria-modal="true" [attr.aria-label]="event?.title ?? 'Dettaglio evento'">
+    <div class="modal-backdrop" role="dialog" aria-modal="true" [attr.aria-label]="event?.title ?? i18n.t('eventDetails')">
       <section class="modal event-detail-modal">
 	  <ui-panel variant="dark">
         <div class="modal-title-row">
@@ -31,24 +33,24 @@ import { rewardFrame, rewardLabel, rewardRange, ruleFrame, ruleLabel as configur
             size="sm"
             [frame]="{ name: 'icon-close-large', effect: 'none' }"
             (pressed)="onDismiss?.()"
-            ariaLabel="Chiudi popup"
+            [ariaLabel]="i18n.t('closePopup')"
           />
         </div>
 
        
           <div class="event-summary">
-            <strong>{{ event?.mode?.toUpperCase() ?? 'EVENTO' }}</strong>
+            <strong>{{ event?.mode ? i18n.t('mode.' + event?.mode + '.title', event?.mode).toUpperCase() : i18n.t('event').toUpperCase() }}</strong>
             <span>{{ availabilityLabel(event) }}</span>
           </div>
 
           <div class="event-grid">
             <div *ngIf="event?.reward?.length" class="event-box event-icon-list">
-              <strong>Ricompense immediate</strong>
+              <strong>{{ i18n.t('immediateRewards') }}</strong>
               <span *ngFor="let reward of event?.reward; trackBy: trackReward"><ui-sprite [frame]="rewardFrame(reward)" /> {{ rewardLabel(reward) }} {{ rewardRange(reward) }}</span>
             </div>
 
             <div *ngIf="event?.rules as rules" class="event-box event-icon-list">
-              <strong>Regole evento</strong>
+              <strong>{{ i18n.t('eventRules') }}</strong>
               <span *ngFor="let rule of rules"><ui-sprite [frame]="ruleFrame(rule)" /> {{ ruleLabel(rule) }}</span>
             </div>
           </div>
@@ -56,11 +58,11 @@ import { rewardFrame, rewardLabel, rewardRange, ruleFrame, ruleLabel as configur
 
 	        <footer class="modal-action">
 	          <ui-button variant="secondary" size="sm" *ngIf="showSecondaryAction" (pressed)="onSecondaryAction?.(event)">
-	            Più tardi
+            {{ i18n.t('later') }}
 	          </ui-button>
 	          <ui-button variant="primary" size="sm" [disabled]="primaryDisabled" (pressed)="onPrimaryAction?.(event)">
                 <span class="event-purchase-button-content" *ngIf="!primaryDisabled && priceItem; else primaryTextOnly">
-                  <span>{{ primaryLabel }}</span>
+                  <span>{{ primaryLabel || i18n.t('go') }}</span>
                   <ui-pill [frame]="priceItem.frame" size="sm" [value]="priceItem.amount" />
                 </span>
                 <ng-template #primaryTextOnly>{{ primaryButtonLabel() }}</ng-template>
@@ -89,8 +91,9 @@ import { rewardFrame, rewardLabel, rewardRange, ruleFrame, ruleLabel as configur
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class UIEventDetailPopupComponent {
+  readonly i18n = inject(LanguageService);
   @Input() event: GameEvent | null = null;
-  @Input() primaryLabel = 'Vai';
+  @Input() primaryLabel = '';
   @Input() showSecondaryAction = false;
   @Input() priceItem?: PriceItem | null;
   @Input() primaryDisabled = false;
@@ -99,18 +102,19 @@ export class UIEventDetailPopupComponent {
   @Input() onDismiss?: () => void;
 
   typeLabel(event: GameEvent | null | undefined): string {
-    return event?.type === 'highlight' ? 'In evidenza' : event?.type ?? 'Evento';
+    return event?.type === 'highlight' ? this.i18n.t('featured') : event?.type ?? this.i18n.t('event');
   }
 
   availabilityLabel(event: GameEvent | null | undefined): string {
     if (!event) return '';
     const endAt = resolveEventAvailability(event).endAt;
-    return endAt ? `Acquistabile fino al ${new Date(endAt).toLocaleDateString('it-IT')}` : '';
+    return endAt ? `${this.i18n.t('purchasableUntil')} ${new Date(endAt).toLocaleDateString(this.i18n.activeLanguage())}` : '';
   }
 
   primaryButtonLabel(): string {
-    if (!this.priceItem || this.primaryDisabled) return this.primaryLabel;
-    return `${this.primaryLabel} · ${this.priceItem.amount} ${this.priceItem.type}`;
+    const label = this.primaryLabel || this.i18n.t('go');
+    if (!this.priceItem || this.primaryDisabled) return label;
+    return `${label} · ${this.priceItem.amount} ${this.priceItem.type}`;
   }
 
   trackReward(index: number, reward: RewardItem): string {
@@ -122,7 +126,7 @@ export class UIEventDetailPopupComponent {
   }
 
   rewardLabel(reward: RewardItem): string {
-    return rewardLabel(reward.type);
+    return this.i18n.t(`reward.${reward.type}`, rewardLabel(reward.type));
   }
 
   rewardRange(reward: RewardItem): string {
@@ -134,6 +138,6 @@ export class UIEventDetailPopupComponent {
   }
 
   ruleLabel(rule: RuleItem): string {
-    return `${configuredRuleLabel(rule.type)}: x${rule.amount}`;
+    return `${this.i18n.t(`rule.${rule.type}`, configuredRuleLabel(rule.type))}: x${rule.amount}`;
   }
 }

@@ -20,6 +20,8 @@ export interface RdnHudAction { id: RdnActionId; icon: string; label: string; de
 export interface RdnHudAudio { musicMuted: boolean; sfxMuted: boolean; musicVolume: number; sfxVolume: number; activePackId: string; packs: readonly { id: string; label: string; owned: boolean }[]; }
 export interface RdnSceneModel { level: LevelDefinition; state: PuzzleState; previews: AlignmentPreview[]; nextPreviews: AlignmentPreview[]; flows: FlowState[]; effectPreviewEvents: readonly EffectEngineEvent[]; queueStates: readonly QueueState[]; actions: readonly RdnHudAction[]; modeLabel: string; visualSet: 1 | 2 | 3; freeSettings?: { difficulty: "EASY" | "NORMAL" | "HARD" | "EXPERT"; slotCount: number; effectsEnabled: boolean; }; playground?: { group: string; groupIndex: number; groupTotal: number; scenario: string; index: number; total: number; lines: readonly string[] }; tutorial: EffectTutorialDefinition | null; selectedGemIndex: number | null; selectedGearGemIndex: number | null; selectedLinkEffectId: string | null; outcome: "win" | "lose" | null; levelReward?: { coins: number; bonusClaimed: boolean; adUnavailable: boolean }; timeRemaining: number | null; timeRemainingMs?: number | null; timeTotalSeconds?: number; showInfo: boolean; showSettings: boolean; audio: RdnHudAudio; }
 export interface RdnSceneActions { rotate(direction: "CW" | "CCW", steps: number): void; impulse(): ImpulseResolutionPlan | null; action(slot: number): boolean; restart(): void; undo(): void; continue(): void; retry(): void; exit(): void; claimDoubleReward(): void; info(): void; closeInfo(): void; openSettings(): void; closeSettings(): void; toggleMusicMute(): void; toggleSfxMute(): void; adjustMusicVolume(delta: number): void; adjustSfxVolume(delta: number): void; selectAudioPack(packId: string): void; dismissTutorial(id: string): void; gemInfo(index: number, source?: "ring" | "gear"): void; linkInfo(effectId: string): void; /** Presentation emits semantic cues; Angular owns playback. */ audioCue(cue: string): void; stopSfx(): void; nextPlaygroundGroup?(): void; previousPlaygroundGroup?(): void; nextPlaygroundScenario?(): void; previousPlaygroundScenario?(): void; }
+export interface RdnSceneModel { locale: string; }
+export interface RdnSceneActions { translate(key: string, fallback?: string): string; }
 const formatOperator = (value: PuzzleOperator | null): string => value === null ? "—" : value === "divide2" ? "÷2" : value === "divide3" ? "÷3" : value === "zero" ? "0" : value === "invert" ? "±" : value === "skip" ? "≫" : value > 0 ? `+${value}` : String(value);
 const format = (value: number | null): string => value === null ? "—" : value > 0 ? `+${value}` : String(value);
 const GEM_THEME_CONFIG = {
@@ -109,6 +111,7 @@ export class RdnPhaserScene extends Phaser.Scene {
   private userActionPresentationTimer?: Phaser.Time.TimerEvent;
   private readonly queuedVisualTextures = new Set<string>();
   constructor(private readonly actions: RdnSceneActions, private readonly initialVisualAssets: { positions: number; set: 1 | 2 | 3 }) { super("rdn-board"); }
+  private t(key: string, fallback?: string): string { return this.actions.translate(key, fallback); }
   /** Stop presentation callbacks when Ionic caches the page; puzzle actions have already been committed. */
   suspendPresentation(): void {
     this.impulsePresentationEpoch += 1;
@@ -200,7 +203,7 @@ export class RdnPhaserScene extends Phaser.Scene {
   /** Angular emits a new model every 250 ms in Time Attack; these changes must not reset Phaser tweens. */
   private isCountdownOnlyUpdate(next: RdnSceneModel): boolean {
     const previous = this.model;
-    return !!previous && !next.showSettings && previous.timeRemaining !== null && next.timeRemaining !== null && previous.level === next.level && previous.state === next.state && previous.outcome === next.outcome && previous.showInfo === next.showInfo && previous.showSettings === next.showSettings && previous.tutorial === next.tutorial && previous.selectedGemIndex === next.selectedGemIndex && previous.selectedGearGemIndex === next.selectedGearGemIndex && previous.selectedLinkEffectId === next.selectedLinkEffectId && previous.modeLabel === next.modeLabel && previous.timeTotalSeconds === next.timeTotalSeconds;
+    return !!previous && !next.showSettings && previous.timeRemaining !== null && next.timeRemaining !== null && previous.level === next.level && previous.state === next.state && previous.outcome === next.outcome && previous.showInfo === next.showInfo && previous.showSettings === next.showSettings && previous.tutorial === next.tutorial && previous.selectedGemIndex === next.selectedGemIndex && previous.selectedGearGemIndex === next.selectedGearGemIndex && previous.selectedLinkEffectId === next.selectedLinkEffectId && previous.modeLabel === next.modeLabel && previous.locale === next.locale && previous.timeTotalSeconds === next.timeTotalSeconds;
   }
   private requestRender(): void {
     if (!this.sys.isActive()) return;
@@ -1066,7 +1069,7 @@ export class RdnPhaserScene extends Phaser.Scene {
     const categoryCount = Number(gemEffects.length > 0) + Number(linkEffects.length > 0);
     const x = width - 100; const y = 144; const cardWidth = 184; const cardHeight = 64 + categoryCount * 37;
     this.add.image(x, y, this.infoPanelTexture(model)).setDisplaySize(cardWidth, cardHeight).setDepth(16);
-    this.label(x, y - cardHeight / 2 + 13, `BERSAGLIO ${targetIndex + 1}`, 10, 0xf8dc8b).setDepth(17);
+    this.label(x, y - cardHeight / 2 + 13, `${this.t("scene.BERSAGLIO", "BERSAGLIO")} ${targetIndex + 1}`, 10, 0xf8dc8b).setDepth(17);
     const previewY = y - cardHeight / 2 + 31;
     const previewColor = preview.trend === "zero" ? 0x287a47 : preview.trend === "closer" ? 0x176b79 : preview.trend === "farther" ? 0x882f3b : 0x82652a;
     const previewIcon = preview.trend === "zero" ? "✓" : preview.trend === "closer" ? "↓" : preview.trend === "farther" ? "↑" : "•";
@@ -1099,7 +1102,7 @@ export class RdnPhaserScene extends Phaser.Scene {
     const headerY = cy - height / 2 + 57; const off = model.state.targetVisualStates[index] === "OFF";
     const headerSphere = this.sphere(cx - 112, headerY, 27, model.state.outerValues[index], off, index, this.visualSet(model), 44, .8);
     headerSphere.gem.setDepth(depth + 2); headerSphere.text.setDepth(depth + 3);
-    this.label(cx - 46, headerY - 13, `GEMMA ${index + 1}`, 18, 0x9cf5ff).setOrigin(0, .5).setDepth(depth + 2);
+    this.label(cx - 46, headerY - 13, `${this.t("scene.GEMMA", "GEMMA")} ${index + 1}`, 18, 0x9cf5ff).setOrigin(0, .5).setDepth(depth + 2);
     this.label(cx - 46, headerY + 15, off ? "RISOLTA" : "ATTIVA", 12, off ? 0x9df3a8 : 0xffdf70).setOrigin(0, .5).setDepth(depth + 2);
     const maskShape = this.make.graphics({ x: 0, y: 0 }); maskShape.fillStyle(0xffffff); maskShape.fillRect(cx - 154, contentTop, 308, viewportHeight);
     const content = this.add.container(0, 0).setDepth(depth + 1).setMask(maskShape.createGeometryMask());
@@ -1146,7 +1149,7 @@ export class RdnPhaserScene extends Phaser.Scene {
       gem.setDepth(depth + 2);
     }
     this.label(cx - 72, cy - 88, presentation.title, 17, presentation.color).setOrigin(0, .5).setDepth(depth + 2);
-    this.label(cx - 72, cy - 62, operator === null ? "ESAURITO" : special ? "OPERATORE SPECIALE" : elementalAffinity ? `OPERATORE ELEMENTALE · ${elementalAffinity.toUpperCase()}` : "OPERATORE NUMERICO", 11, operator === null ? 0xd8d8d8 : special ? 0xdca8ff : presentation.color).setOrigin(0, .5).setDepth(depth + 2);
+    this.label(cx - 72, cy - 62, operator === null ? "ESAURITO" : special ? "OPERATORE SPECIALE" : elementalAffinity ? `${this.t("scene.OPERATORE ELEMENTALE", "OPERATORE ELEMENTALE")} · ${this.t(`scene.${elementalAffinity}`, elementalAffinity.toUpperCase())}` : "OPERATORE NUMERICO", 11, operator === null ? 0xd8d8d8 : special ? 0xdca8ff : presentation.color).setOrigin(0, .5).setDepth(depth + 2);
     this.wrappedLabel(cx - 130, cy - 25, presentation.description, 260, 14, 0xe6dfc3, depth + 2);
     if (queue?.refillRule === "circular") {
       this.label(cx - 130, cy + 68, "PROSSIMI VALORI", 12, 0x9cf5ff).setOrigin(0, .5).setDepth(depth + 2);
@@ -1165,6 +1168,19 @@ export class RdnPhaserScene extends Phaser.Scene {
     this.button(cx + 145, cy - 137, "x", () => this.actions.closeInfo(), depth + 3);
   }
   private gearOperatorPresentation(operator: PuzzleOperator | null, elementalAffinity: ElementalAffinity | null = null, circular = false): { title: string; description: string; color: number } {
+    if (this.model?.locale !== "it") {
+      const afterUse = this.t(`scene.op.${circular ? "circular" : "consumed"}`);
+      const special = operator === "divide2" || operator === "divide3" || operator === "zero" || operator === "invert" || operator === "skip";
+      if (special) {
+        const key = `scene.op.${operator}`;
+        return { title: this.t(`${key}.title`), description: `${this.t(`${key}.detail`)} ${afterUse}`, color: operator === "zero" ? 0xffcf75 : operator === "invert" ? 0xc890ff : operator === "skip" ? 0x9cf5ff : 0xdca8ff };
+      }
+      if (operator === null) return { title: this.t("scene.op.none.title"), description: this.t("scene.op.none.detail"), color: 0xd8d8d8 };
+      const code = elementalAffinity ?? "number";
+      const value = formatOperator(operator);
+      const description = code === "number" ? this.t("scene.op.number.detail") : `${this.t("scene.op.applies")} ${value} ${this.t("scene.op.toTarget")} ${this.t(`scene.op.${code}.detail`)}`;
+      return { title: `${this.t(`scene.op.${code}.title`)} ${value}`, description, color: code === "fire" ? 0xff6558 : code === "ice" ? 0x8cecff : 0x9df3a8 };
+    }
     const afterUse = circular ? "Dopo l'uso torna in fondo alla coda." : "Si consuma dopo l'uso.";
     if (operator === "divide2") return { title: "DIVIDI PER 2", description: `Divide per 2 il valore del bersaglio allineato. Si attiva solo sui numeri pari diversi da zero. ${afterUse}`, color: 0xdca8ff };
     if (operator === "divide3") return { title: "DIVIDI PER 3", description: `Divide per 3 il valore del bersaglio allineato. Si attiva solo sui multipli di 3 diversi da zero. ${afterUse}`, color: 0xdca8ff };
@@ -1189,8 +1205,10 @@ export class RdnPhaserScene extends Phaser.Scene {
     this.label(cx - 97, cy - 116, this.effectLabel(effect, model), 15, color).setOrigin(0, .5).setDepth(depth + 1);
     const forwardOnly = effect.config.scope === EffectScope.LINK && (effect.config.type === LinkEffectType.CHAIN || effect.config.direction === "FORWARD");
     const reverseOnly = effect.config.scope === EffectScope.LINK && effect.config.direction === "REVERSE";
-    this.label(cx, cy - 77, `Direzione: ${forwardOnly ? "origine → destinazione" : reverseOnly ? "destinazione → origine" : "bidirezionale"}`, 12, 0xe6dfc3).setDepth(depth + 1);
-    this.label(cx, cy - 47, `Gemma ${fromIndex + 1}: ${format(model.state.outerValues[fromIndex])}   ·   Gemma ${toIndex + 1}: ${format(model.state.outerValues[toIndex])}`, 14, 0xffffff).setDepth(depth + 1);
+    const direction = forwardOnly ? "origine → destinazione" : reverseOnly ? "destinazione → origine" : "bidirezionale";
+    this.label(cx, cy - 77, `${this.t("scene.Direzione", "Direzione")}: ${this.t(`scene.${direction}`, direction)}`, 12, 0xe6dfc3).setDepth(depth + 1);
+    const gem = this.t("scene.GEMMA", "Gemma");
+    this.label(cx, cy - 47, `${gem} ${fromIndex + 1}: ${format(model.state.outerValues[fromIndex])}   ·   ${gem} ${toIndex + 1}: ${format(model.state.outerValues[toIndex])}`, 14, 0xffffff).setDepth(depth + 1);
     const [nature, behavior, solution] = this.effectDetails(effect, model);
     this.wrappedLabel(cx - 145, cy - 18, `${nature}\n${behavior}\n${solution}`, 290, 14, 0xe6dfc3, depth + 1);
     this.label(cx, cy + 124, "Tocca una gemma per vederne tutti gli effetti.", 10, 0xe6dfc3).setDepth(depth + 1);
@@ -1206,11 +1224,41 @@ export class RdnPhaserScene extends Phaser.Scene {
   private areaRangeLabel(effect: ResolvedEffect): string {
     if (effect.config.scope !== EffectScope.AREA) return "";
     const range = effect.config.range ?? (effect.config.radius === 2 ? AreaEffectRange.TWO_ADJACENT : AreaEffectRange.ADJACENT);
-    return range === AreaEffectRange.ALL ? "tutte le altre gemme" : range === AreaEffectRange.TWO_ADJACENT ? "2 gemme per lato" : "1 gemma per lato";
+    const caption = range === AreaEffectRange.ALL ? "tutte le altre gemme" : range === AreaEffectRange.TWO_ADJACENT ? "2 gemme per lato" : "1 gemma per lato";
+    return this.t(`scene.${caption}`, caption);
   }
   private areaValue(effect: ResolvedEffect): number { return effect.config.scope === EffectScope.AREA ? effect.config.value ?? -(effect.config.strength ?? 1) : 0; }
-  private effectLabel(effect: ResolvedEffect, model: RdnSceneModel): string { if (effect.config.scope === EffectScope.GEM) { const config = effect.config; const detail = config.type === GemEffectType.WALL ? model.state.effectRuntime?.wallRemainingStrength[effect.id] ?? config.strength : config.type === GemEffectType.ICE ? model.state.effectRuntime?.iceRemainingStrength[effect.id] ?? config.strength : config.type === GemEffectType.FIRE ? model.state.effectRuntime?.fireRemainingStrength[effect.id] ?? config.strength : config.type === GemEffectType.TIMER ? model.state.effectRuntime?.timerRemainingTurns[effect.id] ?? config.turns : config.type === GemEffectType.AMPLIFIER ? `x${config.multiplier}` : config.type === GemEffectType.SHIELD ? config.strength : undefined; return `${config.type}${detail === undefined ? "" : ` ${detail}`}`; } if (effect.config.scope === EffectScope.LINK && effect.target.type === EffectScope.LINK) return `${effect.config.type}${effect.config.multiplier ? ` x${effect.config.multiplier}` : ""} ${effect.target.fromGem.index + 1} -> ${effect.target.toGem.index + 1}`; if (effect.config.scope === EffectScope.AREA) { const detail = effect.config.type === AreaEffectType.BOMB ? ` ${format(this.areaValue(effect))}` : effect.config.type === AreaEffectType.ICE ? ` gelo ${effect.config.strength ?? 1}` : ""; return `${effect.config.type}${detail} · ${this.areaRangeLabel(effect)}`; } return effect.config.type; }
+  private effectLabel(effect: ResolvedEffect, model: RdnSceneModel): string {
+    const config = effect.config;
+    const title = this.t(`tutorial.${config.scope}:${config.type}.title`, config.type);
+    if (config.scope === EffectScope.GEM) {
+      const detail = config.type === GemEffectType.WALL ? model.state.effectRuntime?.wallRemainingStrength[effect.id] ?? config.strength
+        : config.type === GemEffectType.ICE ? model.state.effectRuntime?.iceRemainingStrength[effect.id] ?? config.strength
+        : config.type === GemEffectType.FIRE ? model.state.effectRuntime?.fireRemainingStrength[effect.id] ?? config.strength
+        : config.type === GemEffectType.TIMER ? model.state.effectRuntime?.timerRemainingTurns[effect.id] ?? config.turns
+        : config.type === GemEffectType.AMPLIFIER ? `x${config.multiplier}`
+        : config.type === GemEffectType.SHIELD ? config.strength : undefined;
+      return `${title}${detail === undefined ? "" : ` ${detail}`}`;
+    }
+    if (config.scope === EffectScope.LINK && effect.target.type === EffectScope.LINK) {
+      return `${title}${config.multiplier ? ` x${config.multiplier}` : ""} ${effect.target.fromGem.index + 1} → ${effect.target.toGem.index + 1}`;
+    }
+    if (config.scope === EffectScope.AREA) {
+      const detail = config.type === AreaEffectType.BOMB ? ` ${format(this.areaValue(effect))}`
+        : config.type === AreaEffectType.ICE ? ` ${config.strength ?? 1}` : "";
+      return `${title}${detail} · ${this.areaRangeLabel(effect)}`;
+    }
+    return title;
+  }
   private effectDetails(effect: ResolvedEffect, model: RdnSceneModel): readonly [string, string, string] {
+    if (model.locale !== "it") {
+      const id = `${effect.config.scope}:${effect.config.type}`;
+      return [
+        this.t(`tutorial.${id}.summary`, ""),
+        this.t(`tutorial.${id}.behavior`, ""),
+        this.t(`tutorial.${id}.strategy`, ""),
+      ];
+    }
     if (effect.config.scope === EffectScope.GEM) {
       if (effect.config.type === GemEffectType.SHIELD) { const strength = effect.config.strength ?? 1; return ["Natura: barriera difensiva.", `Fa: assorbe fino a ${strength} punti da ogni flusso in arrivo.`, "Soluzione: supera l'assorbimento con un impulso più forte."]; }
       if (effect.config.type === GemEffectType.WALL) { const remaining = model.state.effectRuntime?.wallRemainingStrength[effect.id] ?? effect.config.strength ?? 1; return ["Natura: ostacolo consumabile.", `Fa: annulla un flusso; resistenza rimasta: ${remaining} colpi.`, "Soluzione: colpiscila fino a romperla, poi applica il valore."]; }
@@ -1249,18 +1297,18 @@ export class RdnPhaserScene extends Phaser.Scene {
     const isBasicRule = tutorial.id.startsWith("BASIC:");
     this.label(cx, cy - 166, isBasicRule ? "REGOLE BASE" : "NUOVO EFFETTO", 15, 0xf8dc8b).setDepth(depth + 1);
     if (tutorial.iconFrame) this.effectLegendIcon(cx - 112, cy - 120, tutorial.iconFrame, color, depth + 1, tutorial.iconTexture);
-    this.label(isBasicRule ? cx : cx - 88, cy - 120, tutorial.title.toUpperCase(), 20, color).setOrigin(isBasicRule ? .5 : 0, .5).setDepth(depth + 1);
-    this.wrappedLabel(cx - 144, cy - 80, tutorial.summary, 288, 15, 0xffffff, depth + 1);
+    this.label(isBasicRule ? cx : cx - 88, cy - 120, this.t(`tutorial.${tutorial.id}.title`, tutorial.title).toUpperCase(), 20, color).setOrigin(isBasicRule ? .5 : 0, .5).setDepth(depth + 1);
+    this.wrappedLabel(cx - 144, cy - 80, this.t(`tutorial.${tutorial.id}.summary`, tutorial.summary), 288, 15, 0xffffff, depth + 1);
     this.label(cx - 144, cy - 28, "COSA FA", 12, 0xf8dc8b).setOrigin(0, 0).setDepth(depth + 1);
-    this.wrappedLabel(cx - 144, cy - 10, tutorial.behavior, 288, 14, 0xe6dfc3, depth + 1);
+    this.wrappedLabel(cx - 144, cy - 10, this.t(`tutorial.${tutorial.id}.behavior`, tutorial.behavior), 288, 14, 0xe6dfc3, depth + 1);
     this.label(cx - 144, cy + 58, "COME GESTIRLO", 12, 0xf8dc8b).setOrigin(0, 0).setDepth(depth + 1);
-    this.wrappedLabel(cx - 144, cy + 76, tutorial.strategy, 288, 14, 0xe6dfc3, depth + 1);
+    this.wrappedLabel(cx - 144, cy + 76, this.t(`tutorial.${tutorial.id}.strategy`, tutorial.strategy), 288, 14, 0xe6dfc3, depth + 1);
     this.button(cx, cy + 157, "OK", () => this.actions.dismissTutorial(tutorial.id), depth + 2);
   }
-  private wrappedLabel(x: number, y: number, value: string, width: number, size: number, color: number, depth: number): Phaser.GameObjects.Text { return this.add.text(x, y, value, { fontFamily: "Arial", fontSize: `${size}px`, color: `#${color.toString(16).padStart(6, "0")}`, fontStyle: "bold", stroke: "#111814", strokeThickness: 1, lineSpacing: 3, wordWrap: { width } }).setOrigin(0, 0).setDepth(depth); }
+  private wrappedLabel(x: number, y: number, value: string, width: number, size: number, color: number, depth: number): Phaser.GameObjects.Text { return this.add.text(x, y, this.t(`scene.${value}`, value), { fontFamily: "Arial", fontSize: `${size}px`, color: `#${color.toString(16).padStart(6, "0")}`, fontStyle: "bold", stroke: "#111814", strokeThickness: 1, lineSpacing: 3, wordWrap: { width } }).setOrigin(0, 0).setDepth(depth); }
   private operationFeedback(reason: AlignmentPreview["rejectedReason"]): string { return reason === "DIVIDE_BY_TWO_REQUIRES_NON_ZERO_EVEN_INTEGER" ? "DIV2 richiede un valore pari diverso da zero" : reason === "DIVIDE_BY_TWO_CONSUMED" ? "DIV2 gia usato" : reason === "DIVIDE_BY_THREE_REQUIRES_NON_ZERO_MULTIPLE_OF_THREE" ? "DIV3 richiede un multiplo di 3 diverso da zero" : reason === "DIVIDE_BY_THREE_CONSUMED" ? "DIV3 gia usato" : reason === "SPECIAL_OPERATOR_CONSUMED" ? "Operatore speciale gia usato" : reason === "RESULT_OUT_OF_RANGE" ? "Mossa fuori intervallo" : reason === "CHAIN_LOCKED" ? "Gemma incatenata: risolvi prima l'origine" : "Mossa non disponibile"; }
-  private freeInfoDialog(cx: number, cy: number, model: RdnSceneModel): void { const settings = model.freeSettings!; const depth = 20; this.add.image(cx, cy, this.infoPanelTexture(model)).setDisplaySize(330, 262).setDepth(depth).setInteractive(); this.label(cx, cy - 96, "INFO FREE", 18, 0xf8dc8b).setDepth(depth + 1); this.label(cx, cy - 55, `Difficolta: ${settings.difficulty}`, 15, 0xffdf70).setDepth(depth + 1); this.label(cx, cy - 26, `Gemme operative: ${settings.slotCount}`, 15, 0xffdf70).setDepth(depth + 1); this.label(cx, cy + 3, `Effetti: ${settings.effectsEnabled ? "ATTIVI" : "DISATTIVATI"}`, 14, settings.effectsEnabled ? 0x9df3a8 : 0xe6dfc3).setDepth(depth + 1); this.label(cx, cy + 33, "Partite illimitate", 13, 0xe6dfc3).setDepth(depth + 1); this.label(cx, cy + 58, "Nessuna vita o penalita", 13, 0xe6dfc3).setDepth(depth + 1); this.button(cx + 140, cy - 103, "x", () => this.actions.closeInfo(), depth + 3); }
-  private label(x: number, y: number, value: string, size: number, color: number, digital = false): Phaser.GameObjects.Text { return this.add.text(x, y, value, { fontFamily: digital ? "Arial, Helvetica, sans-serif" : "Arial", fontSize: `${size}px`, color: `#${color.toString(16).padStart(6, "0")}`, fontStyle: "bold", stroke: "#111814", strokeThickness: Math.max(2, Math.round(size * .14)) }).setOrigin(.5); }
+  private freeInfoDialog(cx: number, cy: number, model: RdnSceneModel): void { const settings = model.freeSettings!; const depth = 20; this.add.image(cx, cy, this.infoPanelTexture(model)).setDisplaySize(330, 262).setDepth(depth).setInteractive(); this.label(cx, cy - 96, "INFO FREE", 18, 0xf8dc8b).setDepth(depth + 1); this.label(cx, cy - 55, `${this.t("scene.Difficolta", "Difficolta")}: ${this.t(settings.difficulty)}`, 15, 0xffdf70).setDepth(depth + 1); this.label(cx, cy - 26, `${this.t("scene.Gemme operative", "Gemme operative")}: ${settings.slotCount}`, 15, 0xffdf70).setDepth(depth + 1); this.label(cx, cy + 3, `${this.t("scene.Effetti", "Effetti")}: ${this.t(`scene.${settings.effectsEnabled ? "ATTIVI" : "DISATTIVATI"}`)}`, 14, settings.effectsEnabled ? 0x9df3a8 : 0xe6dfc3).setDepth(depth + 1); this.label(cx, cy + 33, "Partite illimitate", 13, 0xe6dfc3).setDepth(depth + 1); this.label(cx, cy + 58, "Nessuna vita o penalita", 13, 0xe6dfc3).setDepth(depth + 1); this.button(cx + 140, cy - 103, "x", () => this.actions.closeInfo(), depth + 3); }
+  private label(x: number, y: number, value: string, size: number, color: number, digital = false): Phaser.GameObjects.Text { return this.add.text(x, y, this.t(`scene.${value}`, value), { fontFamily: digital ? "Arial, Helvetica, sans-serif" : "Arial", fontSize: `${size}px`, color: `#${color.toString(16).padStart(6, "0")}`, fontStyle: "bold", stroke: "#111814", strokeThickness: Math.max(2, Math.round(size * .14)) }).setOrigin(.5); }
   private button(x: number, y: number, value: string, action: () => void, depth = 0): void { const button = this.add.circle(x, y, 24, 0x3b2b19).setDepth(depth).setInteractive(); button.on("pointerdown", () => { if (value === "x") { this.closeInfoFromPointer(); return; } action(); }); const frame = UI_ICON_BY_BUTTON_LABEL[value]; if (frame) this.add.image(x, y, "rdn-ui-icons", frame).setDisplaySize(48, 48).setDepth(depth + 1); else this.label(x, y, value, 24, 0xffe3a0).setDepth(depth + 1); }
   private actionIcon(x: number, y: number, size: number, frame: string, depth = 0): Phaser.GameObjects.Image { return this.add.image(x, y, "rdn-actions", frame).setDisplaySize(size, size).setDepth(depth); }
   private effectActionIcon(x: number, y: number, size: number, frame: string, depth = 0): Phaser.GameObjects.Image { return this.add.image(x, y, "rdn-effect-actions", frame).setDisplaySize(size, size).setDepth(depth); }
@@ -1311,7 +1359,7 @@ export class RdnPhaserScene extends Phaser.Scene {
       content.add([button, icon, chargeBackground, charge]);
     });
     const handle = this.add.rectangle(cx, startHandleY, 108, 20, 0x15231d, .98).setStrokeStyle(1, 0xd6af58, .9).setDepth(depth + 4).setInteractive({ useHandCursor: true });
-    const handleLabel = this.label(cx, startHandleY - 1, this.actionPanelOpen ? "▼  AZIONI  ▼" : "▲  AZIONI  ▲", 10, 0xf8dc8b).setDepth(depth + 5);
+    const handleLabel = this.label(cx, startHandleY - 1, `${this.actionPanelOpen ? "▼" : "▲"}  ${this.t("gameActions", "AZIONI").toUpperCase()}  ${this.actionPanelOpen ? "▼" : "▲"}`, 10, 0xf8dc8b).setDepth(depth + 5);
     handle.on("pointerdown", (pointer: Phaser.Input.Pointer) => { this.actionPanelHandleStartY = pointer.y; });
     handle.on("pointerup", (pointer: Phaser.Input.Pointer) => {
       const startY = this.actionPanelHandleStartY ?? pointer.y; const delta = pointer.y - startY;
@@ -1459,7 +1507,7 @@ export class RdnPhaserScene extends Phaser.Scene {
     this.userActionIcon(cx, cy / 2 - 55, 48, action.icon, depth + 2);
     this.label(cx, cy / 2 - 17, action.label.toUpperCase(), 16, 0xf8dc8b).setDepth(depth + 2);
     this.label(cx, cy / 2 + 22, action.description, 12, 0xe6dfc3).setWordWrapWidth(270).setDepth(depth + 2);
-    this.label(cx, cy / 2 + 72, `CARICHE: ${action.charges}`, 12, action.disabled ? 0x9b9b9b : 0xffdf70).setDepth(depth + 2);
+    this.label(cx, cy / 2 + 72, `${this.t("scene.CARICHE", "CARICHE")}: ${action.charges}`, 12, action.disabled ? 0x9b9b9b : 0xffdf70).setDepth(depth + 2);
   }
   private infoDialog(cx: number, cy: number, model: RdnSceneModel): void {
     const depth = 20;
@@ -1478,32 +1526,32 @@ export class RdnPhaserScene extends Phaser.Scene {
         this.label(cx, cy - 62, "Tocca una gemma interna per i prossimi valori", 11, 0xffdf70).setDepth(depth + 1);
       } else {
         this.label(cx, cy - 115, "Operatori numerici: fissi e infiniti", 13, 0xe6dfc3).setDepth(depth + 1);
-        this.label(cx, cy - 90, `DIV2: ${Math.max(0, div2 - consumed("divide2"))}/${div2} monouso`, 14, 0xffdf70).setDepth(depth + 1);
-        if (div3 > 0) this.label(cx, cy - 62, `DIV3: ${Math.max(0, div3 - consumed("divide3"))}/${div3} monouso`, 14, 0xffdf70).setDepth(depth + 1);
+        this.label(cx, cy - 90, `DIV2: ${Math.max(0, div2 - consumed("divide2"))}/${div2} ${this.t("scene.monouso", "monouso")}`, 14, 0xffdf70).setDepth(depth + 1);
+        if (div3 > 0) this.label(cx, cy - 62, `DIV3: ${Math.max(0, div3 - consumed("divide3"))}/${div3} ${this.t("scene.monouso", "monouso")}`, 14, 0xffdf70).setDepth(depth + 1);
       }
       /* Legacy compact star summary; replaced by the three threshold lines below.
-      this.label(cx, cy + 15, `STELLE: ★★★ ${policy.perfectImpulses} · ★★ ${policy.twoStarImpulseLimit} impulsi`, 11, 0xffdf70).setDepth(depth + 1);
+      this.label(cx, cy + 15, `${this.t("scene.STELLE", "STELLE")}: ★★★ ${policy.perfectImpulses} · ★★ ${policy.twoStarImpulseLimit} ${this.t("scene.impulsi", "impulsi")}`, 11, 0xffdf70).setDepth(depth + 1);
       this.label(cx, cy + 42, "Obiettivo: tutte le gemme a zero", 12, 0xe6dfc3).setDepth(depth + 1);
       */
       /* Position superseded by the complete star breakdown below.
       this.label(cx, cy + 76, "Obiettivo: tutte le gemme a zero", 12, 0xe6dfc3).setDepth(depth + 1);
       */
       this.label(cx, cy - 32, "RISULTATO STELLE", 13, 0xf8dc8b).setDepth(depth + 1);
-      this.label(cx, cy - 4, "★★★  " + policy.perfectImpulses + " impulsi", 13, 0xffdf70).setDepth(depth + 1);
-      this.label(cx, cy + 22, "★★   fino a " + policy.twoStarImpulseLimit + " impulsi", 13, 0xffdf70).setDepth(depth + 1);
-      this.label(cx, cy + 48, "★    fino a " + policy.oneStarImpulseLimit + " impulsi", 13, 0xffdf70).setDepth(depth + 1);
+      this.label(cx, cy - 4, `★★★  ${policy.perfectImpulses} ${this.t("scene.impulsi", "impulsi")}`, 13, 0xffdf70).setDepth(depth + 1);
+      this.label(cx, cy + 22, `★★   ${this.t("scene.fino a", "fino a")} ${policy.twoStarImpulseLimit} ${this.t("scene.impulsi", "impulsi")}`, 13, 0xffdf70).setDepth(depth + 1);
+      this.label(cx, cy + 48, `★    ${this.t("scene.fino a", "fino a")} ${policy.oneStarImpulseLimit} ${this.t("scene.impulsi", "impulsi")}`, 13, 0xffdf70).setDepth(depth + 1);
       this.label(cx, cy + 76, "Obiettivo: tutte le gemme a zero", 12, 0xe6dfc3).setDepth(depth + 1);
       /* Additional Adventure notes are intentionally omitted here: the three star thresholds above are the score rule. 
       this.label(cx, cy + 98, "Obiettivo: tutte le gemme a zero", 12, 0xe6dfc3).setDepth(depth + 1);
-      this.label(cx, cy + 120, limits?.maxImpulses !== undefined ? `Limite: ${limits.maxImpulses} impulsi` : "Nessun limite di sconfitta", 11, limits?.maxImpulses !== undefined ? 0xfb8c8c : 0x9df3a8).setDepth(depth + 1);
+      this.label(cx, cy + 120, limits?.maxImpulses !== undefined ? `${this.t("scene.Limite", "Limite")}: ${limits.maxImpulses} ${this.t("scene.impulsi", "impulsi")}` : "Nessun limite di sconfitta", 11, limits?.maxImpulses !== undefined ? 0xfb8c8c : 0x9df3a8).setDepth(depth + 1);
       */
     } else {
       const policy = getPuzzleScorePolicy(model.level);
       this.label(cx, cy - 88, "PUNTEGGIO LIVELLO", 18, 0xf8dc8b).setDepth(depth + 1);
-      this.label(cx, cy - 48, `★★★  ${policy.perfectImpulses} impulsi · ${policy.perfectRotationSteps} rotazioni`, 13, 0xffdf70).setDepth(depth + 1);
-      this.label(cx, cy - 16, `★★   fino a ${policy.twoStarImpulseLimit} impulsi`, 13, 0xffdf70).setDepth(depth + 1);
-      this.label(cx, cy + 16, `★    fino a ${policy.oneStarImpulseLimit} impulsi`, 13, 0xffdf70).setDepth(depth + 1);
-      this.label(cx, cy + 49, `SCONFITTA  oltre ${policy.oneStarImpulseLimit} impulsi`, 12, 0xfb8c8c).setDepth(depth + 1);
+      this.label(cx, cy - 48, `★★★  ${policy.perfectImpulses} ${this.t("scene.impulsi", "impulsi")} · ${policy.perfectRotationSteps} ${this.t("scene.rotazioni", "rotazioni")}`, 13, 0xffdf70).setDepth(depth + 1);
+      this.label(cx, cy - 16, `★★   ${this.t("scene.fino a", "fino a")} ${policy.twoStarImpulseLimit} ${this.t("scene.impulsi", "impulsi")}`, 13, 0xffdf70).setDepth(depth + 1);
+      this.label(cx, cy + 16, `★    ${this.t("scene.fino a", "fino a")} ${policy.oneStarImpulseLimit} ${this.t("scene.impulsi", "impulsi")}`, 13, 0xffdf70).setDepth(depth + 1);
+      this.label(cx, cy + 49, `${this.t("scene.SCONFITTA oltre", "SCONFITTA oltre")} ${policy.oneStarImpulseLimit} ${this.t("scene.impulsi", "impulsi")}`, 12, 0xfb8c8c).setDepth(depth + 1);
     }
     this.button(cx + 140, cy - panelHeight / 2 + 28, "x", () => this.actions.closeInfo(), depth + 3);
   }
@@ -1541,7 +1589,7 @@ export class RdnPhaserScene extends Phaser.Scene {
     this.button(cx - 48, y, "‹", decrease, depth + 2);
     this.label(cx, y, `${Math.round(volume * 100)}%`, 14, muted ? 0x9b9b9b : 0xffffff).setDepth(depth + 2);
     this.button(cx + 48, y, "›", increase, depth + 2);
-    this.settingsWideButton(cx + 121, y, muted ? "ATTIVA" : "MUTE", toggleMute, depth, 70, 31);
+    this.settingsWideButton(cx + 121, y, muted ? this.t("scene.enableAudio", "ATTIVA") : "MUTE", toggleMute, depth, 70, 31);
   }
   private settingsWideButton(x: number, y: number, text: string, action: () => void, depth: number, width = 250, height = 38): void {
     const button = this.add.rectangle(x, y, width, height, 0x245438, .98).setStrokeStyle(1, 0xd6af58, .95).setDepth(depth + 2).setInteractive({ useHandCursor: true });
@@ -1561,7 +1609,7 @@ export class RdnPhaserScene extends Phaser.Scene {
       const stars = getPuzzleStars(model.level, model.state);
       this.label(cx, cy - height / 2 + 91, "★".repeat(stars) + "☆".repeat(3 - stars), 27, 0xffdf70).setDepth(depth + 1);
       if (reward) {
-        this.label(cx, cy - 27, `+${reward.coins}${reward.bonusClaimed ? " x2" : ""} MONETE`, 17, 0xffdf70).setDepth(depth + 1);
+        this.label(cx, cy - 27, `+${reward.coins}${reward.bonusClaimed ? " x2" : ""} ${this.t("scene.MONETE", "MONETE")}`, 17, 0xffdf70).setDepth(depth + 1);
         if (!reward.bonusClaimed) {
           this.button(cx, cy + 22, "x2", () => this.actions.claimDoubleReward(), depth + 2);
           this.label(cx, cy + 60, reward.adUnavailable ? "PUBBLICITÀ NON DISPONIBILE" : "BONUS x2 · GUARDA PUBBLICITÀ", 9, reward.adUnavailable ? 0xff9378 : 0xf8dc8b).setDepth(depth + 4);

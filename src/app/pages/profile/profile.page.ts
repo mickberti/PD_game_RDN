@@ -24,6 +24,7 @@ import { LoggerService } from '../../core/services/infrastructure/logging/logger
 import { UserStatCardComponent } from "../../shared/components/ui-user-stat-card.component";
 import { UIButtonComponent } from "../../shared/basic/ui-button.component";
 import { UIPanelComponent } from "../../shared/basic/ui-panel.component";
+import { LanguageService } from '../../core/services/app/i18n/language.service';
 
 @Component({
   selector: 'app-profile',
@@ -33,7 +34,7 @@ import { UIPanelComponent } from "../../shared/basic/ui-panel.component";
   template: `
     <ion-header>
   <ion-toolbar>
-    <ui-header title="Settings" backPath="/hub"></ui-header>
+    <ui-header [title]="i18n.t('profile')" backPath="/hub"></ui-header>
   </ion-toolbar>
   </ion-header>
 
@@ -46,11 +47,11 @@ import { UIPanelComponent } from "../../shared/basic/ui-panel.component";
         <ui-panel variant="light">
 		<div class="profile-info">
 			<div>
-				  <div class="label" position="stacked">Nome</div>
+				  <div class="label" position="stacked">{{ i18n.t('name') }}</div>
                   <span>{{ displayName() }}</span>
 			  </div>
 			  <div>
-				  <div class="label" position="stacked">Email</div>
+				  <div class="label" position="stacked">{{ i18n.t('email') }}</div>
                   <span>{{ email() }}</span>
 			  </div>
 			  <div>
@@ -58,15 +59,15 @@ import { UIPanelComponent } from "../../shared/basic/ui-panel.component";
                   <span>{{ uid() }}</span>
 			  </div>
 			  <div>
-				  <div class="label" position="stacked">ID Profilo univoco</div>
+				  <div class="label" position="stacked">{{ i18n.t('uniqueProfileId') }}</div>
                   <span>{{ profileId() }}</span>
 			  </div>
 			  <div>
-				  <div class="label" position="stacked">Ruolo</div>
+				  <div class="label" position="stacked">{{ i18n.t('role') }}</div>
                   <span>{{ role() }}</span>
 			  </div>
 			  <div>
-				  <div class="label" position="stacked">Data creazione</div>
+				  <div class="label" position="stacked">{{ i18n.t('createdAt') }}</div>
                   <span>{{ createdAt() }}</span>
 			  </div>
 			</div>
@@ -76,51 +77,50 @@ import { UIPanelComponent } from "../../shared/basic/ui-panel.component";
 		<div class="profile-user">
 
 			<div>
-                <div class="label" position="stacked">Nickname</div>
+                <div class="label" position="stacked">{{ i18n.t('nickname') }}</div>
                 <ion-input
                   [(ngModel)]="form.nickname"
-                  placeholder="Il tuo nickname"
+                  [placeholder]="i18n.t('yourNickname')"
                 ></ion-input>
 			</div>
 			<div>
-                <div class="label" position="stacked">Banner</div>
+                <div class="label" position="stacked">{{ i18n.t('banner') }}</div>
                 <ion-select
                   [(ngModel)]="form.bannerUrl"
                   interface="popover"
-                  placeholder="Seleziona un banner"
+                  [placeholder]="i18n.t('selectBanner')"
                 >
                   <ion-select-option
                     *ngFor="let banner of availableBanners"
                     [value]="banner.url"
                   >
-                    {{ banner.label }}
+                    {{ i18n.t('banner.' + banner.label, banner.label) }}
                   </ion-select-option>
                 </ion-select>
 			</div>
 			<div>
-                <div class="label" position="stacked">Icona profilo</div>
+                <div class="label" position="stacked">{{ i18n.t('profileIcon') }}</div>
                 <ion-select
                   [(ngModel)]="form.imageUrl"
                   interface="popover"
-                  placeholder="Seleziona un'icona"
+                  [placeholder]="i18n.t('selectIcon')"
                 >
                   <ion-select-option
                     *ngFor="let avatar of availableProfileIcons"
                     [value]="avatar.url"
                   >
-                    {{ avatar.label }}
+                    {{ i18n.t('avatar.' + avatar.label, avatar.label) }}
                   </ion-select-option>
                 </ion-select>
 			</div>
             <ion-note>
-              L'ID profilo e la data di creazione vengono creati automaticamente
-              dal server al primo accesso.
+              {{ i18n.t('profileMetadataNote') }}
             </ion-note>
             <ui-button
               expand="block"
               class="ion-margin-top"
               (click)="saveProfile()"
-              >Salva profilo</ui-button
+              >{{ i18n.t('saveProfile') }}</ui-button
             >
 			</div>
         </ui-panel>
@@ -128,14 +128,13 @@ import { UIPanelComponent } from "../../shared/basic/ui-panel.component";
         <ui-panel variant="dark">
 		 <div class="profile-logout">
 		  <ion-note>
-		    Sconnettendo il profilo verrai riportato alla schermata di login e
-            dovrai autenticarti nuovamente per accedere al tuo profilo. I tuoi dati e progressi di gioco saranno salvati e disponibili al prossimo accesso.
+		    {{ i18n.t('logoutNote') }}
 		  </ion-note>
 		  <ui-button
 		    expand="block"
 		    class="ion-margin-top"
 		    (click)="logout()"
-		    >Sconnetti profilo</ui-button
+		    >{{ i18n.t('logoutProfile') }}</ui-button
 		  >
 		  </div>
         </ui-panel>
@@ -143,7 +142,7 @@ import { UIPanelComponent } from "../../shared/basic/ui-panel.component";
 
       <ion-toast
         [isOpen]="toastOpen"
-        [message]="toastMessage"
+        [message]="i18n.t(toastMessage)"
         [color]="toastColor"
         [duration]="2200"
         (didDismiss)="toastOpen = false"
@@ -191,6 +190,7 @@ import { UIPanelComponent } from "../../shared/basic/ui-panel.component";
   ],
 })
 export class ProfilePage implements OnInit {
+  readonly i18n = inject(LanguageService);
   private readonly gameState = inject(GameStateService);
   private readonly logger = inject(LoggerService);
   private readonly authService = inject(AuthService);
@@ -217,7 +217,7 @@ export class ProfilePage implements OnInit {
   readonly createdAt = computed(() => {
     const createdAt = this.gameState.player()?.createdAt;
     if (createdAt instanceof Timestamp) {
-      return createdAt.toDate().toLocaleString();
+      return createdAt.toDate().toLocaleString(this.i18n.activeLanguage());
     }
 
     return createdAt ? String(createdAt) : '-';
@@ -299,11 +299,11 @@ export class ProfilePage implements OnInit {
         bannerUrl: this.form.bannerUrl.trim(),
         imageUrl: this.form.imageUrl.trim(),
       });
-      this.toastMessage = 'Profilo aggiornato con successo.';
+      this.toastMessage = 'profileUpdated';
       this.toastColor = 'success';
       this.toastOpen = true;
     } catch {
-      this.toastMessage = 'Errore durante il salvataggio del profilo.';
+      this.toastMessage = 'profileSaveError';
       this.toastColor = 'danger';
       this.toastOpen = true;
     }

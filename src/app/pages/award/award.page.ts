@@ -29,6 +29,7 @@ import { AwardProgressionService } from "../../core/services/progression/award-p
 import { DailyLoginAwardService } from "../../core/services/progression/daily-login-award.service";
 import { TimeService } from "../../core/services/utils/time.service";
 import { AudioService } from "../../core/audio/audio.service";
+import { LanguageService } from "../../core/services/app/i18n/language.service";
 
 @Component({
   selector: "app-award",
@@ -49,7 +50,7 @@ import { AudioService } from "../../core/audio/audio.service";
   template: `
     <ion-header>
       <ion-toolbar>
-        <ui-header title="Traguardi" backPath="/hub"></ui-header>
+        <ui-header [title]="i18n.t('achievements')" backPath="/hub"></ui-header>
       </ion-toolbar>
     </ion-header>
 
@@ -76,7 +77,7 @@ import { AudioService } from "../../core/audio/audio.service";
           [text]="purchaseFeedback()?.text ?? ''"
           [variant]="purchaseFeedback()?.variant ?? 'gain'"
           [duration]="2500"
-          ariaLabel="Oggetto acquistato"
+          [ariaLabel]="i18n.t('rewardCollected')"
           (closed)="purchaseFeedback.set(null)"
         />
       </div>
@@ -102,6 +103,7 @@ import { AudioService } from "../../core/audio/audio.service";
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AwardPage implements OnInit {
+  readonly i18n = inject(LanguageService);
   readonly state = inject(GameStateService);
   readonly nav = inject(AppNavigationService);
   readonly floating = inject(FloatingNavigationService);

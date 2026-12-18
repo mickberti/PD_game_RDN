@@ -5,6 +5,7 @@ import { LoggerService } from '../../core/services/infrastructure/logging/logger
 import { ProgressLoginComponent } from "../../shared/basic/ui-progress-login.component";
 import { IonContent } from '@ionic/angular/standalone';
 import { BOOT_SCREEN_MINIMUM_DURATION_MS } from '../../core/config/startup-splash.config';
+import { LanguageService } from '../../core/services/app/i18n/language.service';
 
 
 
@@ -21,23 +22,23 @@ import { BOOT_SCREEN_MINIMUM_DURATION_MS } from '../../core/config/startup-splas
 			<p class="game-subtitle">The Zero Mechanism</p>
 			@if (error(); as startupError) {
 			  <section class="boot-error" role="alert">
-				<h2>Inizializzazione non completata</h2>
-				<p>È stato rilevato un problema durante l'avvio:</p>
+				<h2>{{ i18n.t('bootFailed') }}</h2>
+				<p>{{ i18n.t('bootProblem') }}</p>
 				<pre>{{ startupError }}</pre>
-				<button type="button" (click)="continueAfterError()">Continua comunque</button>
+				<button type="button" (click)="continueAfterError()">{{ i18n.t('continueAnyway') }}</button>
 			  </section>
 			} @else {
-			  <p>Caricamento asset UI e gameplay</p>
+			  <p>{{ i18n.t('loadingAssets') }}</p>
 			  <ui-progress-login [value]="loadingProgress()" />
 			}
 		</div>
 	</section>
-	<section class="boot-diagnostics" aria-label="Diagnostica inizializzazione">
+	<section class="boot-diagnostics" [attr.aria-label]="i18n.t('bootDiagnostics')">
 	  @for (step of bootstrapSteps(); track step.id) {
 		<div class="boot-diagnostic-row">
 		  <span class="boot-diagnostic-dot" [class.success]="step.status === 'success'" [class.error]="step.status === 'error'"></span>
-		  <span class="boot-diagnostic-label">{{ step.label }}</span>
-		  <span class="boot-diagnostic-detail">{{ step.detail }}</span>
+		  <span class="boot-diagnostic-label">{{ i18n.t(step.label, step.label) }}</span>
+		  <span class="boot-diagnostic-detail">{{ i18n.t(step.detail, step.detail) }}</span>
 		</div>
 	  }
 	</section>
@@ -89,6 +90,7 @@ import { BOOT_SCREEN_MINIMUM_DURATION_MS } from '../../core/config/startup-splas
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class BootPage implements OnInit {
+  readonly i18n = inject(LanguageService);
   private readonly router = inject(Router);
   private readonly logger = inject(LoggerService);
   private readonly gameState = inject(GameStateService);

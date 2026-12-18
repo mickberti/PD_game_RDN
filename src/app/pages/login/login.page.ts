@@ -9,6 +9,7 @@ import { UIButtonComponent } from "../../shared/basic/ui-button.component";
 import { AppNavigationService } from '../../core/services/app/navigation/app-navigation.service';
 import { LoggerService } from '../../core/services/infrastructure/logging/logger.service';
 import { environment } from '../../../environments/environment';
+import { LanguageService } from '../../core/services/app/i18n/language.service';
 
 
 @Component({
@@ -20,10 +21,10 @@ import { environment } from '../../../environments/environment';
   <main class="screen login-screen">
 
       <ui-panel [variant]="'primary'">
-	  <div class="login-title"><h1>LOGIN GEARITHM</h1><p>Select your login</p></div>
+	  <div class="login-title"><h1>{{ i18n.t('loginGearithm') }}</h1><p>{{ i18n.t('selectLogin') }}</p></div>
         <div class="login-menu-actions">
           <ui-button (pressed)="loginService.loginViaGoogle()" >Google</ui-button>
-          @if (!production) { <ui-button variant="secondary" (pressed)="loginService.loginOffline()">Offline</ui-button> }
+          @if (!production) { <ui-button variant="secondary" (pressed)="loginService.loginOffline()">{{ i18n.t('offline') }}</ui-button> }
         </div>
         @if (loginService.lastError) { <p role="alert">{{ loginService.lastError }}</p> }
       </ui-panel>
@@ -33,6 +34,7 @@ import { environment } from '../../../environments/environment';
     `
 })
 export class LoginPage {
+	readonly i18n = inject(LanguageService);
 	readonly production = environment.production;
 	readonly loggerService = inject(LoggerService);
  readonly loginService = inject(LoginService);

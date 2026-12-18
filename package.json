@@ -11,6 +11,7 @@
     "typecheck:app": "tsc --noEmit -p tsconfig.app.json",
     "typecheck:spec": "tsc --noEmit -p tsconfig.spec.json",
     "typecheck:config": "tsc --noEmit -p tsconfig.config.json",
+    "i18n:check": "node scripts/check-i18n.mjs",
     "rdn:catalogue": "node scripts/generate-rdn-catalogue.mjs",
     "rdn:catalogue:migrate": "node scripts/generate-rdn-catalogue.mjs --migrate-legacy",
     "rdn:catalogue:check": "node scripts/generate-rdn-catalogue.mjs --check",
