@@ -42,18 +42,21 @@ import { UIHeaderComponent } from "../../shared/components/ui-header.component";
     ><ion-content
       ><main class="screen action-page">
         <section class="owned-cosmetics" aria-labelledby="owned-cosmetics-title">
-          <h2 id="owned-cosmetics-title">Temi acquistati</h2>
+          <h2 id="owned-cosmetics-title">Temi grafici e musicali</h2>
           @if (ownedCosmetics().length) {
-            <div class="owned-cosmetics__grid">
+            <div class="cosmetic-grid">
               @for (cosmetic of ownedCosmetics(); track cosmetic.id) {
-                <article class="owned-cosmetics__item">
-                  @if (cosmetic.category === 'visual') { <img [src]="cosmetic.preview" alt="" /> }
-                  @else { <span class="owned-cosmetics__music" aria-hidden="true">♫</span> }
-                  <strong>{{ cosmetic.label }}</strong><small>ACQUISTATO</small>
+                <article class="action-box cosmetic-box">
+                  <ui-sprite class="action-box__bg" [frame]="{ name: 'card-forge-banner', effect: 'none' }" />
+                  @if (cosmetic.category === 'visual') { <img class="cosmetic-box__preview" [src]="cosmetic.preview" alt="" /> }
+                  @else { <ui-sprite class="cosmetic-box__icon" [frame]="{ name: 'icon-music_on-s2', effect: 'none' }" /> }
+                  <small>{{ cosmetic.category === 'visual' ? 'GRAFICA' : 'MUSICA' }}</small>
+                  <strong>{{ cosmetic.label }}</strong>
+                  <span class="cosmetic-box__status">ACQUISTATO</span>
                 </article>
               }
             </div>
-          } @else { <p>Nessun tema acquistato. Il set grafico 1 e Dark Classic sono disponibili gratuitamente.</p> }
+          } @else { <p>Nessun tema acquistato. Bronze e Dark Classic sono disponibili gratuitamente.</p> }
         </section>
         <h2>Azioni di gioco</h2>
         <section class="action-grid">
@@ -110,14 +113,16 @@ import { UIHeaderComponent } from "../../shared/components/ui-header.component";
         font-weight: 800;
       }
       .action-page h2 { margin: 16px 0 12px; color: #ffe8a0; font-size: 1.15rem; }
-      .owned-cosmetics { padding: 16px; border: 1px solid #c9a754; border-radius: 16px; background: linear-gradient(145deg, #102c31, #1f1b35); }
-      .owned-cosmetics h2 { margin: 0 0 12px; }
+      .owned-cosmetics h2 { margin: 18px 0 12px; }
       .owned-cosmetics p { color: #cbd9d5; font-size: .85rem; }
-      .owned-cosmetics__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-      .owned-cosmetics__item { display: grid; gap: 5px; place-items: center; padding: 10px; border: 1px solid #64868a; border-radius: 10px; background: #091b23; text-align: center; }
-      .owned-cosmetics__item img { width: 100%; height: 66px; object-fit: cover; border-radius: 6px; }
-      .owned-cosmetics__music { display: grid; place-items: center; width: 100%; height: 66px; color: #ffdc7f; background: radial-gradient(circle, #76532b, #192c3b); font-size: 2.7rem; }
-      .owned-cosmetics__item small { color: #e5c773; font-size: .68rem; }
+      .cosmetic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+      .cosmetic-box { min-height: 220px; padding: 24px 14px 15px; cursor: default; }
+      .cosmetic-box__preview, .cosmetic-box__icon { display: block; width: 62px; height: 62px; margin: 35px auto 10px; }
+      .cosmetic-box__preview { border: 2px solid #c9a754; border-radius: 50%; object-fit: cover; }
+      .cosmetic-box small, .cosmetic-box strong { display: block; margin-top: 8px; }
+      .cosmetic-box small { color: #d8e8df; }
+      .cosmetic-box strong { color: #fff3ae; font-size: .9rem; line-height: 1.15; }
+      .cosmetic-box__status { display: inline-block; margin-top: 12px; padding: 8px 10px; border: 1px solid #ffe17d; border-radius: 8px; background: #825018; color: #fff5c4; font-size: .76rem; font-weight: 800; }
       .action-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -125,9 +130,9 @@ import { UIHeaderComponent } from "../../shared/components/ui-header.component";
       }
       .action-box {
         position: relative;
-        min-height: 190px;
+        min-height: 220px;
         overflow: hidden;
-        padding: 26px 14px 15px;
+        padding: 24px 14px 15px;
         text-align: center;
         cursor: pointer;
         isolation: isolate;
@@ -138,11 +143,12 @@ import { UIHeaderComponent } from "../../shared/components/ui-header.component";
         width: 100%;
         height: 100%;
         z-index: -1;
+        opacity: .98;
       }
       .action-box__icon {
-        width: 66px;
-        height: 66px;
-        margin: 35px auto 21px;
+        width: 62px;
+        height: 62px;
+        margin: 35px auto 25px;
       }
       .action-box strong {
         display: block;
@@ -220,7 +226,7 @@ import { UIHeaderComponent } from "../../shared/components/ui-header.component";
         .action-grid {
           grid-template-columns: 1fr;
         }
-        .owned-cosmetics__grid { grid-template-columns: 1fr; }
+        .cosmetic-grid { grid-template-columns: 1fr; }
       }
     `,
   ],

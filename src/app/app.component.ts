@@ -9,7 +9,7 @@ import { Router } from "@angular/router";
 import { register } from 'swiper/element/bundle';
 import { DirectRouteAccessService } from "./core/services/app/navigation/direct-route-access.service";
 import { AudioService } from "./core/audio/audio.service";
-import { selectedAudioPack } from "./core/models/cosmetics.config";
+import { selectedAudioPack, selectedVisualSet } from "./core/models/cosmetics.config";
 
 register();
 
@@ -34,6 +34,7 @@ export class AppComponent {
 	private readonly logger = inject(LoggerService);
 	private readonly directRouteAccess = inject(DirectRouteAccessService);
 	private readonly audio = inject(AudioService);
+	private visualThemeUserId: string | null = null;
 
 	// 🔥 signal diretto (no RxJS)
 	readonly initialized = this.gameState.initialized;
@@ -44,6 +45,19 @@ export class AppComponent {
 	
 	constructor() {
 		effect(() => this.audio.setAudioPack(selectedAudioPack(this.gameState.progress())));
+		effect(() => {
+			const progress = this.gameState.progress();
+			const user = this.user();
+			if (!user || this.visualThemeUserId !== user.uid) {
+				document.body.removeAttribute("data-visual-set");
+			}
+			if (user && this.initialized() && !this.loading()) {
+				document.body.setAttribute("data-visual-set", String(selectedVisualSet(progress)));
+				this.visualThemeUserId = user.uid;
+			} else if (!user) {
+				this.visualThemeUserId = null;
+			}
+		});
 		this.initializeApp();
 	}
 	

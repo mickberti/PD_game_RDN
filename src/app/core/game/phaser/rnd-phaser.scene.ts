@@ -6,7 +6,7 @@ import { atlasData as effectAtlas } from "../../../../assets/game/fantasy_bg/atl
 import { atlasData as effectActionAtlas } from "../../../../assets/game/fantasy_bg/atlas/atlas-effect-set2";
 import { atlasData as gemAtlas } from "../../../../assets/game/fantasy_bg/atlas/atlas-gem-set1";
 import { atlasData as uiIconAtlas } from "../../../../assets/ui/fantasy_bg/atlas/atlas-icons-set1";
-import { RDN_BOARD_LAYOUTS, RDN_GEM_NUMERAL_CONFIG, RDN_MOTION, RDN_PHASER_VISUAL_CONFIG, RDN_QUEUE_PREVIEW_VISUAL, RdnBoardLayout, RdnQueuePreviewOffset, getRdnBoardLayout, getRdnGemSlotOffset, getRdnQueuePreviewPlacementCalibration, getRdnThemeDecorationCalibration, rdnGearTextureKey, rdnRingTextureKey } from "./config/board-layout.config";
+import { RDN_GEM_NUMERAL_CONFIG, RDN_MOTION, RDN_PHASER_VISUAL_CONFIG, RDN_QUEUE_PREVIEW_VISUAL, RdnBoardLayout, RdnQueuePreviewOffset, getRdnBoardLayout, getRdnGemSlotOffset, getRdnQueuePreviewPlacementCalibration, getRdnThemeDecorationCalibration, rdnGearTextureKey, rdnRingTextureKey } from "./config/board-layout.config";
 import { LevelEffectConfigResolver } from "./effects/level-effect-config.resolver";
 import { AreaEffectRange, AreaEffectType, EffectEngineEvent, EffectScope, ElementalAffinity, GemEffectType, LinkEffectType, ResolvedEffect } from "./effects/effects.models";
 import { EffectPhaserRenderer, EffectGemPosition } from "./effects/effect-phaser.renderer";
@@ -19,9 +19,8 @@ import { RdnActionId } from "./config/rdn-actions.config";
 export interface RdnHudAction { id: RdnActionId; icon: string; label: string; description: string; charges: number; disabled: boolean; }
 export interface RdnHudAudio { musicMuted: boolean; sfxMuted: boolean; musicVolume: number; sfxVolume: number; activePackId: string; packs: readonly { id: string; label: string; owned: boolean }[]; }
 export interface RdnSceneModel { level: LevelDefinition; state: PuzzleState; previews: AlignmentPreview[]; nextPreviews: AlignmentPreview[]; flows: FlowState[]; effectPreviewEvents: readonly EffectEngineEvent[]; queueStates: readonly QueueState[]; actions: readonly RdnHudAction[]; modeLabel: string; visualSet: 1 | 2 | 3; freeSettings?: { difficulty: "EASY" | "NORMAL" | "HARD" | "EXPERT"; slotCount: number; effectsEnabled: boolean; }; playground?: { group: string; groupIndex: number; groupTotal: number; scenario: string; index: number; total: number; lines: readonly string[] }; tutorial: EffectTutorialDefinition | null; selectedGemIndex: number | null; selectedGearGemIndex: number | null; selectedLinkEffectId: string | null; outcome: "win" | "lose" | null; levelReward?: { coins: number; bonusClaimed: boolean; adUnavailable: boolean }; timeRemaining: number | null; timeRemainingMs?: number | null; timeTotalSeconds?: number; showInfo: boolean; showSettings: boolean; audio: RdnHudAudio; }
-export interface RdnSceneActions { rotate(direction: "CW" | "CCW", steps: number): void; impulse(): ImpulseResolutionPlan | null; action(slot: number): boolean; restart(): void; undo(): void; continue(): void; retry(): void; exit(): void; claimDoubleReward(): void; info(): void; closeInfo(): void; openSettings(): void; closeSettings(): void; toggleMusicMute(): void; toggleSfxMute(): void; adjustMusicVolume(delta: number): void; adjustSfxVolume(delta: number): void; dismissTutorial(id: string): void; gemInfo(index: number, source?: "ring" | "gear"): void; linkInfo(effectId: string): void; /** Presentation emits semantic cues; Angular owns playback. */ audioCue(cue: string): void; stopSfx(): void; nextPlaygroundGroup?(): void; previousPlaygroundGroup?(): void; nextPlaygroundScenario?(): void; previousPlaygroundScenario?(): void; }
+export interface RdnSceneActions { rotate(direction: "CW" | "CCW", steps: number): void; impulse(): ImpulseResolutionPlan | null; action(slot: number): boolean; restart(): void; undo(): void; continue(): void; retry(): void; exit(): void; claimDoubleReward(): void; info(): void; closeInfo(): void; openSettings(): void; closeSettings(): void; toggleMusicMute(): void; toggleSfxMute(): void; adjustMusicVolume(delta: number): void; adjustSfxVolume(delta: number): void; selectAudioPack(packId: string): void; dismissTutorial(id: string): void; gemInfo(index: number, source?: "ring" | "gear"): void; linkInfo(effectId: string): void; /** Presentation emits semantic cues; Angular owns playback. */ audioCue(cue: string): void; stopSfx(): void; nextPlaygroundGroup?(): void; previousPlaygroundGroup?(): void; nextPlaygroundScenario?(): void; previousPlaygroundScenario?(): void; }
 const formatOperator = (value: PuzzleOperator | null): string => value === null ? "—" : value === "divide2" ? "÷2" : value === "divide3" ? "÷3" : value === "zero" ? "0" : value === "invert" ? "±" : value === "skip" ? "≫" : value > 0 ? `+${value}` : String(value);
-const VISUAL_SET_COUNT = 3;
 const format = (value: number | null): string => value === null ? "—" : value > 0 ? `+${value}` : String(value);
 const GEM_THEME_CONFIG = {
   1: { frame: "gem-sphere-green", tint: 0xffffff },
@@ -36,6 +35,7 @@ type QueueAnimationSlot = { index: number; stage: 0 | 1 | 2; sphere: Phaser.Game
 
 /** Phaser-only presentation layer. It never calculates puzzle rules. */
 export class RdnPhaserScene extends Phaser.Scene {
+  renderVersion = 0;
   private model?: RdnSceneModel;
   private dragStart = 0;
   private dragDelta = 0;
@@ -107,19 +107,63 @@ export class RdnPhaserScene extends Phaser.Scene {
   private activeImpulsePlan?: ImpulseResolutionPlan;
   private impulseCompletionTimer?: Phaser.Time.TimerEvent;
   private userActionPresentationTimer?: Phaser.Time.TimerEvent;
-  constructor(private readonly actions: RdnSceneActions) { super("rdn-board"); }
+  private readonly queuedVisualTextures = new Set<string>();
+  constructor(private readonly actions: RdnSceneActions, private readonly initialVisualAssets: { positions: number; set: 1 | 2 | 3 }) { super("rdn-board"); }
+  /** Stop presentation callbacks when Ionic caches the page; puzzle actions have already been committed. */
+  suspendPresentation(): void {
+    this.impulsePresentationEpoch += 1;
+    this.impulseCompletionTimer?.remove(false);
+    this.impulseCompletionTimer = undefined;
+    this.userActionPresentationTimer?.remove(false);
+    this.userActionPresentationTimer = undefined;
+    this.actionHoldTimer?.remove(false);
+    this.actionHoldTimer = undefined;
+    this.activeImpulsePlan = undefined;
+    this.tweens?.killTweensOf(this);
+    this.dragging = false;
+    this.dragDelta = 0;
+    this.busy = false;
+    this.renderPending = true;
+  }
+  /** A restored snapshot is already resolved; its last operation must not animate again. */
+  settleRestoredState(level: LevelDefinition, state: PuzzleState): void {
+    this.suspendPresentation();
+    this.model = undefined;
+    this.pendingQueueTransitions.clear();
+    const key = `${level.id}-${state.impulses}`;
+    this.lastZeroBurstKey = key;
+    this.lastOperationFloatKey = key;
+    this.skipOperationFloatKey = key;
+    this.lastHudStarCount = getPuzzleStars(level, state);
+    this.lastHudImpulseCount = state.impulses;
+    this.fadeFlowsAfterImpulse = false;
+  }
   preload(): void {
+    this.load.on(Phaser.Loader.Events.COMPLETE, () => this.queuedVisualTextures.clear());
     this.load.atlas("rdn-actions", "assets/game/fantasy_bg/game-action-set1.png", gameActionAtlas);
     this.load.atlas("rdn-effects", "assets/game/fantasy_bg/effect-set1.png", effectAtlas);
     this.load.atlas("rdn-effect-actions", "assets/game/fantasy_bg/effect-set2.png", effectActionAtlas);
     this.load.atlas("rdn-gems", "assets/game/fantasy_bg/gem-set1.png", gemAtlas);
     this.load.atlas("rdn-ui-icons", "assets/ui/fantasy_bg/icon-set1.png", uiIconAtlas);
 
-    for (let set = 1; set <= VISUAL_SET_COUNT; set += 1) {
-      this.load.image(`rdn-info-panel-set${set}`, `assets/ui/fantasy_bg/panel/panel2-set${set}.png`);
-      this.load.image(`rdn-bg-${set}`, `assets/game/bg/bg-set${set}.png`);
-    }
-    for (let set = 1; set <= VISUAL_SET_COUNT; set += 1) for (const layout of Object.values(RDN_BOARD_LAYOUTS)) { this.load.image(rdnRingTextureKey(layout, set), `assets/game/ring/ring-${layout.positions}-set${set}.png`); this.load.image(rdnGearTextureKey(layout, set), `assets/game/gear/gear-${layout.positions}-set${set}.png`); }
+    this.queueVisualAssets(this.initialVisualAssets.positions, this.initialVisualAssets.set);
+  }
+  /** Loads only the current board assets; a cached Ionic page may later receive a different level or theme. */
+  private queueVisualAssets(positions: number, set: 1 | 2 | 3): boolean {
+    const layout = getRdnBoardLayout(positions);
+    let pending = false;
+    const addImage = (key: string, path: string): void => {
+      if (this.textures.exists(key)) return;
+      pending = true;
+      if (this.queuedVisualTextures.has(key)) return;
+      this.queuedVisualTextures.add(key);
+      this.load.image(key, path);
+    };
+    addImage(`rdn-info-panel-set${set}`, `assets/ui/fantasy_bg/panel/panel2-set${set}.png`);
+    addImage(`rdn-bg-${set}`, `assets/game/bg/bg-set${set}.png`);
+    addImage(rdnRingTextureKey(layout, set), `assets/game/ring/ring-${layout.positions}-set${set}.png`);
+    addImage(rdnGearTextureKey(layout, set), `assets/game/gear/gear-${layout.positions}-set${set}.png`);
+    return pending;
   }
   create(): void {
     // Phaser canvas text does not automatically repaint when a web font arrives.
@@ -145,6 +189,11 @@ export class RdnPhaserScene extends Phaser.Scene {
     if (model.selectedGemIndex !== this.model?.selectedGemIndex || model.selectedGearGemIndex !== this.model?.selectedGearGemIndex) { this.infoScrollForGem = null; this.infoScrollOffset = 0; this.infoScrollMax = 0; }
     const countdownOnlyUpdate = this.isCountdownOnlyUpdate(model);
     this.model = model;
+    if (this.sys.isActive() && this.queueVisualAssets(model.level.positions, model.visualSet)) {
+      this.load.once(Phaser.Loader.Events.COMPLETE, () => this.requestRender());
+      this.load.start();
+      return;
+    }
     if (countdownOnlyUpdate) { this.updateCountdownHud(model); return; }
     this.requestRender();
   }
@@ -301,10 +350,32 @@ export class RdnPhaserScene extends Phaser.Scene {
     if (m.actions.length) this.actionPanel(cx, height, m.actions);
     if (m.playground) this.playgroundOverlay(width, height, m.playground);
     if (m.tutorial) this.tutorialDialog(cx, cy, m.tutorial); else if (m.outcome) this.dialog(cx, cy, m.outcome, m); else if (this.hasInfoOverlay(m)) { this.infoBackdrop(cx, cy, width, height); if (m.showSettings) this.settingsDialog(cx, cy, m); else if (m.selectedLinkEffectId !== null) this.linkInfoDialog(cx, cy, m, m.selectedLinkEffectId); else if (m.selectedGearGemIndex !== null) this.gearGemInfoDialog(cx, cy, m, m.selectedGearGemIndex); else if (m.selectedGemIndex !== null) this.gemInfoDialog(cx, cy, m, m.selectedGemIndex); else if (m.showInfo) { if (m.playground) this.playgroundInfoDialog(cx, cy); else if (m.freeSettings) this.freeInfoDialog(cx, cy, m); else this.infoDialog(cx, cy, m); } }
+    this.renderVersion += 1;
   }
   private beginDrag(pointer: Phaser.Input.Pointer): void { if (performance.now() < this.suppressBoardTapUntil) return; this.pointerDownAt = { x: pointer.x, y: pointer.y }; if (this.model?.selectedGemIndex !== null && this.infoScrollMax > 0) { this.infoScrollDragY = pointer.y; return; } if (this.busy || !this.model || this.model.outcome || this.hasInfoOverlay(this.model) || this.model.tutorial) return; const dx = pointer.x - this.wheelCenter.x; const dy = pointer.y - this.wheelCenter.y; const distance = Math.hypot(dx, dy); if (distance > this.wheelCenter.radius || distance < this.wheelCenter.radius * .3) return; this.dragging = true; this.dragStart = Math.atan2(dy, dx); this.dragDelta = 0; }
   private drag(pointer: Phaser.Input.Pointer): void { if (this.infoScrollDragY !== null) { const delta = this.infoScrollDragY - pointer.y; this.infoScrollDragY = pointer.y; this.scrollInfo(delta); return; } if (!this.dragging || !this.wheel || !pointer.isDown || !this.model) return; const a = Math.atan2(pointer.y - this.wheelCenter.y, pointer.x - this.wheelCenter.x); let delta = (a - this.dragStart) * 180 / Math.PI; if (delta > 180) delta -= 360; if (delta < -180) delta += 360; this.dragDelta = delta; this.setWheelAngle(this.model.state.rotationTurns * 360 / this.model.level.positions + delta); }
-  private release(): void { if (this.infoScrollDragY !== null) { this.infoScrollDragY = null; return; } if (!this.dragging || !this.model || !this.wheel) return; this.dragging = false; const minimumDragAngle = 3; const snapAngle = 360 / this.model.level.positions; const base = this.model.state.rotationTurns * snapAngle; if (Math.abs(this.dragDelta) < minimumDragAngle) { this.setWheelAngle(base); this.dragDelta = 0; this.flushPendingRender(); return; } const direction = this.dragDelta > 0 ? 1 : -1; const step = direction * Math.max(1, Math.round(Math.abs(this.dragDelta) / snapAngle)); const target = base + step * snapAngle; this.busy = true; this.actions.audioCue("gear.rotate"); this.tweens.add({ targets: this, visualAngle: target, duration: RDN_MOTION.dragSnapMs, ease: "Cubic.Out", onUpdate: () => this.setWheelAngle(this.visualAngle), onComplete: () => { this.actions.rotate(step > 0 ? "CW" : "CCW", Math.abs(step)); this.actions.audioCue("gear.snap"); this.dragDelta = 0; this.busy = false; this.flushPendingRender(); } }); }
+  private release(): void {
+    if (this.infoScrollDragY !== null) { this.infoScrollDragY = null; return; }
+    if (!this.dragging || !this.model || !this.wheel) return;
+    this.dragging = false;
+    const minimumDragAngle = 3;
+    const snapAngle = 360 / this.model.level.positions;
+    const base = this.model.state.rotationTurns * snapAngle;
+    if (Math.abs(this.dragDelta) < minimumDragAngle) {
+      this.setWheelAngle(base);
+      this.dragDelta = 0;
+      this.flushPendingRender();
+      return;
+    }
+    const direction = this.dragDelta > 0 ? 1 : -1;
+    const step = direction * Math.max(1, Math.round(Math.abs(this.dragDelta) / snapAngle));
+    const target = base + step * snapAngle;
+    this.busy = true;
+    // Commit at release: a cached page must never apply this move after another session starts.
+    this.actions.rotate(step > 0 ? "CW" : "CCW", Math.abs(step));
+    this.actions.audioCue("gear.rotate");
+    this.tweens.add({ targets: this, visualAngle: target, duration: RDN_MOTION.dragSnapMs, ease: "Cubic.Out", onUpdate: () => this.setWheelAngle(this.visualAngle), onComplete: () => { this.actions.audioCue("gear.snap"); this.dragDelta = 0; this.busy = false; this.flushPendingRender(); } });
+  }
   private hasInfoOverlay(model: RdnSceneModel = this.model!): boolean { return !!model && (model.showSettings || model.showInfo || model.selectedGemIndex !== null || model.selectedGearGemIndex !== null || model.selectedLinkEffectId !== null); }
   private openGemInfoFromTap(pointer: Phaser.Input.Pointer, index: number, source: "ring" | "gear" = "ring"): void { if (performance.now() < this.suppressBoardTapUntil) return; const start = this.pointerDownAt; const moved = !start || Math.hypot(pointer.x - start.x, pointer.y - start.y) > 8; if (!moved && !this.busy && !this.hasInfoOverlay()) this.actions.gemInfo(index, source); }
   private openLinkInfoFromTap(pointer: Phaser.Input.Pointer, effectId: string): void { if (performance.now() < this.suppressBoardTapUntil) return; const start = this.pointerDownAt; const moved = !start || Math.hypot(pointer.x - start.x, pointer.y - start.y) > 8; if (!moved && !this.busy && !this.hasInfoOverlay()) this.actions.linkInfo(effectId); }
@@ -1024,7 +1095,6 @@ export class RdnPhaserScene extends Phaser.Scene {
     if (this.infoScrollForGem !== index) { this.infoScrollForGem = index; this.infoScrollOffset = 0; }
     const height = Math.min(Math.max(300, this.scale.height - 36), 610);
     const contentTop = cy - height / 2 + 112; const contentBottom = cy + height / 2 - 62; const viewportHeight = contentBottom - contentTop;
-    const contentHeight = Math.max(44, effects.length * 168); this.infoScrollMax = Math.max(0, contentHeight - viewportHeight); this.infoScrollOffset = Math.min(this.infoScrollOffset, this.infoScrollMax);
     this.add.image(cx, cy, this.infoPanelTexture(model)).setDisplaySize(342, height).setDepth(depth).setInteractive();
     const headerY = cy - height / 2 + 57; const off = model.state.targetVisualStates[index] === "OFF";
     const headerSphere = this.sphere(cx - 112, headerY, 27, model.state.outerValues[index], off, index, this.visualSet(model), 44, .8);
@@ -1032,16 +1102,27 @@ export class RdnPhaserScene extends Phaser.Scene {
     this.label(cx - 46, headerY - 13, `GEMMA ${index + 1}`, 18, 0x9cf5ff).setOrigin(0, .5).setDepth(depth + 2);
     this.label(cx - 46, headerY + 15, off ? "RISOLTA" : "ATTIVA", 12, off ? 0x9df3a8 : 0xffdf70).setOrigin(0, .5).setDepth(depth + 2);
     const maskShape = this.make.graphics({ x: 0, y: 0 }); maskShape.fillStyle(0xffffff); maskShape.fillRect(cx - 154, contentTop, 308, viewportHeight);
-    const content = this.add.container(0, -this.infoScrollOffset).setDepth(depth + 1).setMask(maskShape.createGeometryMask());
+    const content = this.add.container(0, 0).setDepth(depth + 1).setMask(maskShape.createGeometryMask());
+    if (this.game.renderer.type === Phaser.WEBGL) content.enableFilters();
+    content.filters?.external.addMask(maskShape);
     content.once(Phaser.GameObjects.Events.DESTROY, () => maskShape.destroy());
-    if (!effects.length) content.add(this.label(cx, contentTop + 22, "Nessun effetto attivo", 13, 0xe6dfc3).setDepth(depth + 1));
-    effects.forEach((effect, effectIndex) => {
-      const y = contentTop + 30 + effectIndex * 168;
-      const color = this.effectColor(effect); const iconBackground = this.add.circle(cx - 119, y, 25, 0x101c18, .95).setStrokeStyle(2, color, .95); const icon = this.effectIconOrFallback(cx - 119, y, this.effectIconTexture(effect), this.effectIconFrame(effect), color, 41);
-      const title = this.label(cx - 80, y, this.effectLabel(effect, model), 15, color).setOrigin(0, .5);
+    let nextY = contentTop + 12;
+    if (!effects.length) content.add(this.label(cx, nextY + 16, "Nessun effetto attivo", 13, 0xe6dfc3).setDepth(depth + 1));
+    effects.forEach((effect) => {
+      const color = this.effectColor(effect);
+      const iconBackground = this.add.circle(cx - 119, nextY + 25, 25, 0x101c18, .95).setStrokeStyle(2, color, .95);
+      const icon = this.effectIconOrFallback(cx - 119, nextY + 25, this.effectIconTexture(effect), this.effectIconFrame(effect), color, 41);
+      const title = this.wrappedLabel(cx - 80, nextY + 5, this.effectLabel(effect, model), 194, 15, color, depth + 1);
       const [nature, behavior, solution] = this.effectDetails(effect, model);
-      const details = this.wrappedLabel(cx - 80, y + 24, `${nature}\n${behavior}\n${solution}`, 194, 13, 0xe6dfc3, depth + 1); content.add([iconBackground, icon, title, details]);
+      const detailsY = Math.max(nextY + 58, title.y + title.height + 10);
+      const details = this.wrappedLabel(cx - 80, detailsY, `${nature}\n${behavior}\n${solution}`, 194, 13, 0xe6dfc3, depth + 1);
+      content.add([iconBackground, icon, title, details]);
+      nextY = Math.max(nextY + 58, detailsY + details.height) + 24;
     });
+    const contentHeight = Math.max(44, nextY - contentTop);
+    this.infoScrollMax = Math.max(0, contentHeight - viewportHeight);
+    this.infoScrollOffset = Math.min(this.infoScrollOffset, this.infoScrollMax);
+    content.setY(-this.infoScrollOffset);
     if (this.infoScrollMax > 0) { const railY = (contentTop + contentBottom) / 2; this.add.rectangle(cx + 157, railY, 4, viewportHeight, 0x5b695f, .45).setDepth(depth + 2); const thumbHeight = Math.max(24, viewportHeight * viewportHeight / contentHeight); const thumbY = contentTop + thumbHeight / 2 + (viewportHeight - thumbHeight) * (this.infoScrollOffset / this.infoScrollMax); this.add.rectangle(cx + 157, thumbY, 7, thumbHeight, 0x9df3a8, .9).setDepth(depth + 3); }
     this.button(cx + 145, cy - height / 2 + 28, "x", () => this.actions.closeInfo(), depth + 3);
   }
@@ -1439,16 +1520,21 @@ export class RdnPhaserScene extends Phaser.Scene {
     this.settingsVolumeRow(cx, cy - 124, "MUSICA", audio.musicVolume, audio.musicMuted, () => this.actions.adjustMusicVolume(-.1), () => this.actions.adjustMusicVolume(.1), () => this.actions.toggleMusicMute(), depth);
     this.settingsVolumeRow(cx, cy - 72, "EFFETTI", audio.sfxVolume, audio.sfxMuted, () => this.actions.adjustSfxVolume(-.1), () => this.actions.adjustSfxVolume(.1), () => this.actions.toggleSfxMute(), depth);
 
-    this.label(cx, cy - 24, "SET AUDIO · SELEZIONE NELLE IMPOSTAZIONI", 11, 0xf8dc8b).setDepth(depth + 1);
+    this.label(cx, cy - 29, "SET AUDIO", 11, 0xf8dc8b).setDepth(depth + 1);
     audio.packs.forEach((pack, index) => {
       const selected = pack.id === audio.activePackId;
-      const label = `${selected ? "✓ " : ""}${pack.label.toUpperCase()}${pack.owned ? "" : " · BLOCCATO"}`;
-      this.label(cx, cy - 2 + index * 19, label, 11, selected ? 0xffe493 : pack.owned ? 0xe6dfc3 : 0x9b9b9b).setDepth(depth + 2);
+      const y = cy + index * 27;
+      const fill = selected ? 0x476637 : pack.owned ? 0x245438 : 0x303535;
+      const border = selected ? 0xffe493 : pack.owned ? 0xd6af58 : 0x777777;
+      const button = this.add.rectangle(cx, y, 282, 24, fill, .98).setStrokeStyle(1, border, .95).setDepth(depth + 2);
+      if (pack.owned) button.setInteractive({ useHandCursor: true }).on("pointerdown", () => this.actions.selectAudioPack(pack.id));
+      const status = selected ? "SELEZIONATO" : pack.owned ? "DISPONIBILE" : "BLOCCATO";
+      this.label(cx, y, `${pack.label.toUpperCase()} · ${status}`, 11, selected ? 0xffe493 : pack.owned ? 0xe6dfc3 : 0x9b9b9b).setDepth(depth + 3);
     });
 
-    this.add.rectangle(cx, cy + 65, 292, 1, 0xd6af58, .55).setDepth(depth + 1);
-    this.label(cx, cy + 97, "LIVELLO", 13, 0xffdf70).setDepth(depth + 1);
-    this.settingsWideButton(cx, cy + 143, "RIPRISTINA LIVELLO", () => { this.actions.restart(); this.actions.closeSettings(); }, depth);
+    this.add.rectangle(cx, cy + 78, 292, 1, 0xd6af58, .55).setDepth(depth + 1);
+    this.label(cx, cy + 106, "LIVELLO", 13, 0xffdf70).setDepth(depth + 1);
+    this.settingsWideButton(cx, cy + 150, "RIPRISTINA LIVELLO", () => { this.actions.restart(); this.actions.closeSettings(); }, depth);
   }
   private settingsVolumeRow(cx: number, y: number, title: string, volume: number, muted: boolean, decrease: () => void, increase: () => void, toggleMute: () => void, depth: number): void {
     this.label(cx - 118, y, title, 12, 0xe6dfc3).setOrigin(0, .5).setDepth(depth + 1);

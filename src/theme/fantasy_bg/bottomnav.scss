@@ -5,12 +5,12 @@
 	grid-template-columns: repeat(5, 1fr);
 	gap: 2px;
 	padding: 2px;
-	background: linear-gradient(#6230ec, var(--fantasy-border-strong));
+	background: linear-gradient(var(--bottom-nav-accent), var(--bottom-nav-frame));
 	box-shadow: var(--shadow-topnav-depth);
 	width: var(--width);
 	height: 58px;
 	margin: 0 auto 10px;
-	border: 4px solid #2d160f;
+	border: 4px solid var(--bottom-nav-frame);
 	
 }
 
@@ -23,21 +23,21 @@
 	font-weight: 900;
 	text-shadow: var(--shadow-text-strong-35);
 	
-	border: 3px solid var(--fantasy-border-strong);
-	background: url("/assets/ui/fantasy_bg/sfondo/bg_lunar.png") center / 100% 100% no-repeat;
+	border: 3px solid var(--bottom-nav-accent);
+	background: var(--bottom-nav-art) center / 100% 100% no-repeat;
 	display: grid;
-	justify-content: center;
+	place-items: center;
 	box-shadow: var(--shadow-inset-highlight);
 }
 
 .bottom-nav a.active {
-	background: url("/assets/ui/fantasy_bg/sfondo/bg_lunar.png") center / 100% 100% no-repeat;
+	box-shadow: var(--shadow-inset-highlight), 0 0 12px var(--bottom-nav-glow);
 	transform: translateY(-5px);
 }
 
 .bottom-nav a .nav-sprite{
-	height: 60px;
-	width: 60px;
+	height: clamp(38px, 11vw, 52px);
+	width: clamp(38px, 11vw, 52px);
 }
 
 .bottom-nav a .badge {

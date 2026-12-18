@@ -4,6 +4,30 @@
 .theme-fantasy-bg {
 	@include fantasy.fantasy-variables;
 	@include fantasy_bg.fantasy-variables-bg;
+	--bottom-nav-art: url("/assets/ui/fantasy_bg/sfondo/bg_bronze.png");
+	--bottom-nav-accent: #9b6538;
+	--bottom-nav-frame: #2d160f;
+	--bottom-nav-glow: rgba(215, 148, 67, .45);
+
+	&[data-visual-set="1"] {
+		--main-background-sfondo11: url("/assets/ui/fantasy_bg/sfondo/sfondo-nohud-set1.png");
+	}
+
+	&[data-visual-set="2"] {
+		--main-background-sfondo11: url("/assets/ui/fantasy_bg/sfondo/sfondo-nohud-set2.png");
+		--bottom-nav-art: url("/assets/ui/fantasy_bg/sfondo/bg_lunar.png");
+		--bottom-nav-accent: #8f79d8;
+		--bottom-nav-frame: #30234e;
+		--bottom-nav-glow: rgba(145, 119, 231, .45);
+	}
+
+	&[data-visual-set="3"] {
+		--main-background-sfondo11: url("/assets/ui/fantasy_bg/sfondo/sfondo-nohud-set3.png");
+		--bottom-nav-art: url("/assets/ui/fantasy_bg/sfondo/bg_forge.png");
+		--bottom-nav-accent: #6fa489;
+		--bottom-nav-frame: #17382c;
+		--bottom-nav-glow: rgba(92, 178, 121, .42);
+	}
 
 
 	@import "fantasy_bg/login";

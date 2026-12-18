@@ -1,6 +1,7 @@
 import type { GameProgress } from "./remote/progress.models";
 
 export type VisualSet = 1 | 2 | 3;
+export const VISUAL_SET_NAMES: Readonly<Record<VisualSet, string>> = { 1: "Bronze", 2: "Lunar", 3: "Forge" };
 export type CosmeticId = "visual-set-2" | "visual-set-3" | "audio-arcane-crystal" | "audio-tribal-deluxe";
 
 export interface CosmeticItem {
@@ -13,8 +14,8 @@ export interface CosmeticItem {
 }
 
 export const COSMETIC_ITEMS: readonly CosmeticItem[] = [
-  { id: "visual-set-2", category: "visual", label: "Set grafico 2", description: "Sfondo, anello e ingranaggio del set 2.", price: 25000, preview: "assets/game/bg/bg-set2.png" },
-  { id: "visual-set-3", category: "visual", label: "Set grafico 3", description: "Sfondo, anello e ingranaggio del set 3.", price: 35000, preview: "assets/game/bg/bg-set3.png" },
+  { id: "visual-set-2", category: "visual", label: VISUAL_SET_NAMES[2], description: "Sfondo, anello e ingranaggio Lunar.", price: 25000, preview: "assets/game/bg/bg-set2.png" },
+  { id: "visual-set-3", category: "visual", label: VISUAL_SET_NAMES[3], description: "Sfondo, anello e ingranaggio Forge.", price: 35000, preview: "assets/game/bg/bg-set3.png" },
   { id: "audio-arcane-crystal", category: "audio", label: "Arcane Crystal", description: "Tema musicale.", price: 25000, preview: "assets/game/bg/bg-set2.png" },
   { id: "audio-tribal-deluxe", category: "audio", label: "Tribal Deluxe", description: "Tema musicale.", price: 35000, preview: "assets/game/bg/bg-set3.png" },
 ];

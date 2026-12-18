@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from "@angular/core";
 import { IonContent, IonFooter, IonHeader, IonToolbar } from "@ionic/angular/standalone";
-import { audioCosmeticId, ownsCosmetic, selectedAudioPack, selectedVisualSet, VisualSet, visualCosmeticId } from "../../core/models/cosmetics.config";
+import { audioCosmeticId, ownsCosmetic, selectedAudioPack, selectedVisualSet, VISUAL_SET_NAMES, VisualSet, visualCosmeticId } from "../../core/models/cosmetics.config";
 import { UIButtonComponent } from "src/app/shared/basic/ui-button.component";
 import { UISettingChestComponent } from "src/app/shared/components/box/ui-setting-box.component";
 import { UIPanelComponent } from "src/app/shared/basic/ui-panel.component";
@@ -62,12 +62,12 @@ import { AudioService } from "../../core/audio/audio.service";
         @if (audioDebugAvailable) { <div class="settings-links"><ui-button variant="complementary" (pressed)="openAudioDebug()">Audio Debug / Sound Test</ui-button></div> }
       </ui-panel>
 
-      <ui-panel [variant]="'primary'" title="Tema grafico del tabellone" >
+      <ui-panel [variant]="'primary'" title="Tema grafico" >
         <div class="cosmetic-settings__options">
           @for (set of visualSets; track set) {
             <button type="button" class="cosmetic-settings__option cosmetic-settings__option--visual" [class.cosmetic-settings__option--selected]="activeVisualSet() === set" [disabled]="!ownsVisualSet(set)" (click)="selectVisualSet(set)">
               <img [src]="'assets/game/bg/bg-set' + set + '.png'" alt="" />
-              <span>Set grafico {{ set }}</span><small>{{ ownsVisualSet(set) ? (activeVisualSet() === set ? 'SELEZIONATO' : 'DISPONIBILE') : 'BLOCCATO · SHOP' }}</small>
+              <span>{{ visualSetNames[set] }}</span><small>{{ ownsVisualSet(set) ? (activeVisualSet() === set ? 'SELEZIONATO' : 'DISPONIBILE') : 'BLOCCATO · SHOP' }}</small>
             </button>
           }
         </div>
@@ -175,6 +175,7 @@ export class SettingsPage {
   readonly audio = inject(AudioService);
 
   readonly visualSets: readonly VisualSet[] = [1, 2, 3];
+  readonly visualSetNames = VISUAL_SET_NAMES;
   readonly activeVisualSet = computed(() => selectedVisualSet(this.gameState.progress()));
   readonly activeAudioPack = computed(() => selectedAudioPack(this.gameState.progress()));
   readonly isAdmin = computed(() => this.gameState.player()?.role === 'admin');

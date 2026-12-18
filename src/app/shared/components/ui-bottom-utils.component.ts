@@ -13,12 +13,11 @@ import { environment } from "../../../environments/environment";
   template: `<nav class="bottom-nav">
 	@for (nav of visibleItems(); track nav.id) {
 	
-    <a [routerLink]="nav.route" [routerLinkActive]="nav.active">
+    <a [routerLink]="nav.route" [routerLinkActive]="nav.active" [attr.aria-label]="nav.title">
 	  <span class="badge" *ngIf="nav.badge">!</span>
 	  <div class="nav-sprite">
 	  	<ui-sprite [frame]="nav.frame" />
 	  </div>
-	  <span>{{nav.title}}</span>
 	</a>
 	}
   </nav>`,
