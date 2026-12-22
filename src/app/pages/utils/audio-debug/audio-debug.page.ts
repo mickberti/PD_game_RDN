@@ -6,6 +6,8 @@ import { UIBottomUtilsComponent } from "../../../shared/components/ui-bottom-uti
 import { AudioService } from "../../../core/audio/audio.service";
 import { AUDIO_SETTINGS, MUSIC_CONFIG, SFX_CONFIG } from "../../../core/audio/audio.config";
 import { AudioCue, AudioCueConfig, MusicCue } from "../../../core/audio/audio.models";
+import { selectedAudioPack } from "../../../core/models/cosmetics.config";
+import { GameStateService } from "../../../core/services/state/game-state.service";
 
 type Category = "ALL" | "UI" | "GEAR" | "PULSE" | "GEM" | "EFFECTS" | "GAME" | "TIME";
 const CATEGORIES: readonly Category[] = ["ALL", "UI", "GEAR", "PULSE", "GEM", "EFFECTS", "GAME", "TIME"];
@@ -23,10 +25,10 @@ const CATEGORIES: readonly Category[] = ["ALL", "UI", "GEAR", "PULSE", "GEM", "E
         <div class="row">Master <input type="range" min="0" max="100" [value]="percent(audio.masterVolume())" (input)="audio.setMasterVolume(toNumber($any($event.target).value)/100)"> {{percent(audio.masterVolume())}}%</div>
         <div class="row">Music <input type="range" min="0" max="100" [value]="percent(audio.musicVolume())" (input)="audio.setMusicVolume(toNumber($any($event.target).value)/100)"> {{percent(audio.musicVolume())}}%</div>
         <div class="row">SFX <input type="range" min="0" max="100" [value]="percent(audio.sfxVolume())" (input)="audio.setSfxVolume(toNumber($any($event.target).value)/100)"> {{percent(audio.sfxVolume())}}%</div>
-        <div class="row">Pack <select [value]="audio.activeAudioPack()" (change)="audio.setAudioPack($any($event.target).value)">@for (pack of audio.audioPacks; track pack.id) {<option [value]="pack.id">{{pack.label}}</option>}</select></div>
-        <div class="buttons"><button (click)="audio.toggleMasterMute()">MUTE MASTER</button><button (click)="audio.toggleMusicMute()">MUTE MUSIC</button><button (click)="audio.toggleSfxMute()">MUTE SFX</button><button (click)="audio.resetSettings()">RESET SETTINGS</button></div>
+        <div class="row">Pack in anteprima <select [value]="audio.activeAudioPack()" (change)="audio.previewAudioPack($any($event.target).value)">@for (pack of audio.audioPacks; track pack.id) {<option [value]="pack.id">{{pack.label}}</option>}</select></div>
+        <div class="buttons"><button (click)="audio.toggleMasterMute()">MUTE MASTER</button><button (click)="audio.toggleMusicMute()">MUTE MUSIC</button><button (click)="audio.toggleSfxMute()">MUTE SFX</button><button (click)="resetAudioSettings()">RESET SETTINGS</button></div>
       </section>
-      <section class="box"><h2>MUSIC · {{audio.currentMusicCue() ?? 'none'}}</h2><div class="buttons">@for (entry of musicEntries; track entry[0]) {<button (click)="audio.playMusic(entry[0])">PLAY {{entry[0]}}</button>}<button (click)="audio.stopMusic()">STOP</button><button (click)="audio.duckMusic()">DUCK</button><button (click)="audio.restoreMusic()">RESTORE</button></div><small>Duck: {{AUDIO_SETTINGS.ducking.targetVolume}} / {{AUDIO_SETTINGS.ducking.fadeMs}}ms</small></section>
+      <section class="box"><h2>MUSIC · {{audio.currentMusicCue() ?? 'none'}}</h2><div class="buttons">@for (entry of musicEntries; track entry[0]) {<button (click)="audio.playMusic(entry[0])">PLAY {{entry[0]}}</button>}<button (click)="audio.stopMusic()">STOP</button><button (click)="audio.duckMusic()">DUCK</button><button (click)="audio.restoreMusic()">RESTORE</button></div><small>Pack: {{audio.activeAudioPack()}} · Traccia: {{audio.currentMusicSource() ?? 'none'}} · Duck: {{AUDIO_SETTINGS.ducking.targetVolume}} / {{AUDIO_SETTINGS.ducking.fadeMs}}ms</small></section>
       <section class="box"><h2>SFX CATALOG · LIVE CALIBRATION</h2>
         <p class="hint">I controlli a destra modificano immediatamente la riproduzione: volume, cooldown, limite simultaneo, variazione di pitch e trim. L'export contiene il catalogo completo già calibrato.</p>
         <input placeholder="Search cue" [value]="query()" (input)="query.set($any($event.target).value)">
@@ -58,14 +60,18 @@ const CATEGORIES: readonly Category[] = ["ALL", "UI", "GEAR", "PULSE", "GEM", "E
   `,
 })
 export class AudioDebugPage {
-  readonly audio = inject(AudioService); readonly destroyRef = inject(DestroyRef); readonly AUDIO_SETTINGS = AUDIO_SETTINGS; readonly categories = CATEGORIES;
+  readonly audio = inject(AudioService); readonly destroyRef = inject(DestroyRef); private readonly state = inject(GameStateService); readonly AUDIO_SETTINGS = AUDIO_SETTINGS; readonly categories = CATEGORIES;
   readonly query = signal(""); readonly selectedCategory = signal<Category>("ALL");
   readonly sfxEntries = Object.entries(SFX_CONFIG) as [AudioCue, AudioCueConfig][];
   readonly musicEntries = Object.entries(MUSIC_CONFIG) as [MusicCue, typeof MUSIC_CONFIG[MusicCue]][];
   readonly filteredSfx = computed(() => this.sfxEntries.filter(([cue]) => (this.selectedCategory() === "ALL" || this.category(cue) === this.selectedCategory()) && cue.includes(this.query().toLowerCase())));
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
 
-  constructor() { this.audio.audioDebugEnabled.set(true); this.destroyRef.onDestroy(() => this.timers.forEach(clearTimeout)); }
+  constructor() { this.audio.audioDebugEnabled.set(true); this.destroyRef.onDestroy(() => { this.timers.forEach(clearTimeout); this.restoreSelectedPack(); }); }
+  ionViewDidEnter(): void { this.audio.playMusic("menu.main"); }
+  ionViewWillLeave(): void { this.restoreSelectedPack(); this.audio.playMusic("menu.main"); }
+  resetAudioSettings(): void { this.audio.resetSettings(); this.audio.previewAudioPack("dark-classic"); }
+  private restoreSelectedPack(): void { this.audio.endAudioPackPreview(selectedAudioPack(this.state.progress())); }
   percent(value: number): number { return Math.round(value * 100); }
   toNumber(value: string): number { return Number(value); }
   sfxConfig(cue: AudioCue): AudioCueConfig { return this.audio.sfxConfig(cue); }

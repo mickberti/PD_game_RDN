@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject } from "@angular/core";
+import { ChangeDetectionStrategy, Component, effect, inject, untracked } from "@angular/core";
 import { IonApp, IonRouterOutlet } from "@ionic/angular/standalone";
 import { StatusBar } from '@capacitor/status-bar';
 import { LoggerService } from "./core/services/infrastructure/logging/logger.service";
@@ -44,7 +44,10 @@ export class AppComponent {
 
 	
 	constructor() {
-		effect(() => this.audio.setAudioPack(selectedAudioPack(this.gameState.progress())));
+		effect(() => {
+			const packId = selectedAudioPack(this.gameState.progress());
+			untracked(() => this.audio.setSelectedAudioPack(packId));
+		});
 		effect(() => {
 			const progress = this.gameState.progress();
 			const user = this.user();

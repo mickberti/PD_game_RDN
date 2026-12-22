@@ -16,7 +16,7 @@ import { DirectRouteAccessService } from "../../core/services/app/navigation/dir
 import { RDN_MAX_LEVEL } from "../../core/game/phaser/config/levels.config";
 import { environment } from "../../../environments/environment";
 import { GameplaySessionService } from "../../core/services/gameplay/gameplay-session.service";
-import { EffectTutorialService } from "../../core/services/gameplay/effect-tutorial.service";
+import { EffectTutorialService, TutorialResetEntry } from "../../core/services/gameplay/effect-tutorial.service";
 import { AudioService } from "../../core/audio/audio.service";
 import { GameTutorialWizardComponent } from "../../shared/components/game-tutorial-wizard.component";
 
@@ -85,13 +85,19 @@ import { GameTutorialWizardComponent } from "../../shared/components/game-tutori
         </div>
         <div class="settings-links">
           @for (tutorial of effectTutorial.tutorialEntries(); track tutorial.id) {
-            <ui-button variant="secondary" [disabled]="!tutorial.seen" (pressed)="resetTutorial(tutorial.id)">
-              {{ tutorial.seen ? t('reset') : t('toShow') }} · {{ t('tutorial.' + tutorial.id + '.title', tutorial.title) }}<br /><small>{{ t('tutorialAvailability') }}</small>
-            </ui-button>
+            <div class="tutorial-entry">
+              <strong>{{ t('tutorial.' + tutorial.id + '.title', tutorial.title) }}</strong>
+              <div class="tutorial-entry__actions">
+                <ui-button variant="complementary" (pressed)="previewTutorial(tutorial)">{{ t('viewTutorial') }}</ui-button>
+                <ui-button variant="secondary" [disabled]="!tutorial.seen" (pressed)="resetTutorial(tutorial.id)">{{ tutorial.seen ? t('reset') : t('toShow') }}</ui-button>
+              </div>
+              @if (!tutorial.id.startsWith('BASIC:')) { <small>{{ t('tutorialAvailability') }}</small> }
+            </div>
           }
         </div>
       </ui-panel>
       @if (showBasicTutorial()) { <app-game-tutorial-wizard [preview]="true" (completed)="showBasicTutorial.set(false)" /> }
+      @if (previewEffect(); as tutorial) { <app-game-tutorial-wizard [tutorial]="tutorial" [preview]="true" (completed)="previewEffect.set(null)" /> }
 
       <ui-panel [variant]="'primary'" [title]="t('achievements')">
         <div class="settings-links">
@@ -164,6 +170,9 @@ import { GameTutorialWizardComponent } from "../../shared/components/game-tutori
     .cosmetic-settings__option small { color: #d7bd77; font-size: .68rem; }
     .cosmetic-settings__option--selected { border-color: #ffe487; box-shadow: inset 0 0 0 1px #ffe487; }
     .cosmetic-settings__option:disabled { opacity: .58; filter: grayscale(.7); }
+    .tutorial-entry { display: grid; gap: 8px; padding: 10px; border: 1px solid #9a8051; border-radius: 10px; color: #f7e9c7; background: #18282b; }
+    .tutorial-entry__actions { display: grid; gap: 8px; }
+    .tutorial-entry small { color: #d7bd77; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -187,6 +196,7 @@ export class SettingsPage {
   readonly resettingProgress = signal(false);
   readonly resettingAwards = signal(false);
   readonly showBasicTutorial = signal(false);
+  readonly previewEffect = signal<TutorialResetEntry | null>(null);
   readonly adminLevelActionPending = signal(false);
   readonly effectPlaygroundAvailable = computed(() => this.isAdmin());
   readonly audioDebugAvailable = !environment.production;
@@ -303,6 +313,10 @@ export class SettingsPage {
     void this.nav.go("/utils/effect-playground");
   }
   resetTutorial(id: string): void { this.effectTutorial.resetTutorial(id); }
+  previewTutorial(tutorial: TutorialResetEntry): void {
+    if (tutorial.id.startsWith("BASIC:")) this.showBasicTutorial.set(true);
+    else this.previewEffect.set(tutorial);
+  }
   resetTutorialMode(mode: "adventure" | "time-attack" | "free"): void { this.effectTutorial.resetMode(mode); }
   resetAllTutorials(): void { if (window.confirm(this.t('resetTutorialsConfirmation'))) this.effectTutorial.resetAll(); }
 

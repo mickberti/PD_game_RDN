@@ -6,9 +6,10 @@ describe("permanent cosmetic ownership", () => {
   it("keeps base themes available and locks legacy selections without purchases", () => {
     const progress = normalizeGameProgress({ ...DEFAULT_GAME_PROGRESS, selectedVisualSet: 3, selectedAudioPack: "tribal-deluxe" });
     expect(ownsCosmetic(progress, visualCosmeticId(1))).toBeTrue();
-    expect(ownsCosmetic(progress, audioCosmeticId("classic"))).toBeTrue();
+    expect(ownsCosmetic(progress, audioCosmeticId("dark-classic"))).toBeTrue();
     expect(selectedVisualSet(progress)).toBe(1);
-    expect(selectedAudioPack(progress)).toBe("classic");
+    expect(selectedAudioPack(progress)).toBe("dark-classic");
+    expect(selectedAudioPack({ ...progress, selectedAudioPack: "classic" })).toBe("dark-classic");
   });
 
   it("round-trips purchased themes and their chosen sets through progress serialization", () => {
@@ -24,10 +25,20 @@ describe("permanent cosmetic ownership", () => {
     expect(ownsCosmetic(restored, "audio-tribal-deluxe")).toBeFalse();
   });
 
-  it("offers four one-time purchases at the agreed prices", () => {
+  it("unlocks the new packs only after purchase", () => {
+    const progress = normalizeGameProgress({ ...DEFAULT_GAME_PROGRESS, coins: 35000, selectedAudioPack: "celtic-rithm" });
+    expect(selectedAudioPack(progress)).toBe("dark-classic");
+    const purchased = purchaseCosmetic(progress, "audio-celtic-rithm", "2026-12-21T10:00:00.000Z");
+    expect(selectedAudioPack(purchased)).toBe("celtic-rithm");
+    expect(purchased.coins).toBe(0);
+    expect(audioCosmeticId("allegra-mix")).toBe("audio-allegra-mix");
+  });
+
+  it("offers six one-time purchases at the agreed prices", () => {
     expect(COSMETIC_ITEMS.map(({ id, price }) => [id, price])).toEqual([
       ["visual-set-2", 25000], ["visual-set-3", 35000],
       ["audio-arcane-crystal", 25000], ["audio-tribal-deluxe", 35000],
+      ["audio-celtic-rithm", 35000], ["audio-allegra-mix", 35000],
     ]);
   });
 

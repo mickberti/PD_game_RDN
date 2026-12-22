@@ -1,18 +1,20 @@
 import { AudioCue, AudioCueConfig, AudioDesignSpec, AudioPackConfig, MusicCue } from "./audio.models";
 
 type AudioFormat = "ogg" | "mp3" | "wav";
-/** Lists compatible alternatives in preference order; the runtime falls back when a format is absent or unsupported. */
+/** Lists compatible alternatives in preference order. */
 const asset = (path: string, formats: readonly AudioFormat[] = ["wav"]): readonly string[] => formats.map((format) => `assets/audio/${path}.${format}`);
-const musicAsset = (path: string): readonly string[] => asset(path, ["ogg", "mp3", "wav"]);
+const musicAsset = (path: string): readonly string[] => asset(path, ["mp3"]);
 const design = (durationMs: AudioDesignSpec["durationMs"], character: string, intensity: AudioDesignSpec["intensity"], priority: AudioDesignSpec["priority"]): AudioDesignSpec => ({ durationMs, character, intensity, priority });
 
 export const AUDIO_SETTINGS = { music: { defaultVolume: .55, crossfadeMs: 500 }, sfx: { defaultVolume: .85 }, ducking: { enabled: true, targetVolume: .25, fadeMs: 100 } } as const;
 
-/** Themes select music only; all gameplay and interface SFX live in the shared audio root. */
+/** Themes select menu/gameplay music and the three outcome cues. Other SFX remain shared. */
 export const AUDIO_PACKS: readonly AudioPackConfig[] = [
-  { id: "classic", label: "Dark Classic", assetRoot: "assets/audio/packs/dark-classic", description: "Tema musicale Dark Classic." },
+  { id: "dark-classic", label: "Dark Classic", assetRoot: "assets/audio/packs/dark-classic", description: "Tema musicale Dark Classic." },
   { id: "arcane-crystal", label: "Arcane Crystal", assetRoot: "assets/audio/packs/arcane-crystal", description: "Tema musicale Mechanical + Arcane + Crystal." },
   { id: "tribal-deluxe", label: "Tribal Deluxe", assetRoot: "assets/audio/packs/tribal-deluxe", description: "Tema musicale tribale." },
+  { id: "celtic-rithm", label: "Celtic Rithm", assetRoot: "assets/audio/packs/celtic-rithm", description: "Tema musicale celtico." },
+  { id: "allegra-mix", label: "Allegra Mix", assetRoot: "assets/audio/packs/allegra-mix", description: "Tema musicale Allegra Mix." },
 ];
 
 /** Runtime catalog and asset-production brief. Paths follow Sound Design Specification §43. */
@@ -423,7 +425,7 @@ export const SFX_CONFIG: Readonly<Record<AudioCue, AudioCueConfig>> = {
   "bonus.activate": {
     "key": "sfx-bonus-activate",
     "sources": [
-      "assets/audio/sfx/gameplay/coin-payment.mp3"
+      "assets/audio/sfx/gameplay/362370__jalastram__fx370.wav"
     ],
     "volume": 0.75,
     "trim": {
@@ -780,9 +782,7 @@ export const SFX_CONFIG: Readonly<Record<AudioCue, AudioCueConfig>> = {
   },
   "game.win": {
     "key": "sfx-game-win",
-    "sources": [
-      "assets/audio/sfx/gameplay/loop_nothing_can_stop_progress_02.wav"
-    ],
+    "sources": musicAsset("music/gameplay/win"),
     "volume": 1,
     "cooldownMs": 500,
     "maxConcurrent": 1,
@@ -798,9 +798,7 @@ export const SFX_CONFIG: Readonly<Record<AudioCue, AudioCueConfig>> = {
   },
   "game.perfect": {
     "key": "sfx-game-perfect",
-    "sources": [
-      "assets/audio/sfx/gameplay/loop_the_seven_seas_01.wav"
-    ],
+    "sources": musicAsset("music/gameplay/perfect"),
     "volume": 1,
     "cooldownMs": 500,
     "maxConcurrent": 1,
@@ -816,9 +814,7 @@ export const SFX_CONFIG: Readonly<Record<AudioCue, AudioCueConfig>> = {
   },
   "game.fail": {
     "key": "sfx-game-fail",
-    "sources": [
-      "assets/audio/sfx/gameplay/loop_fighting_evil_mummies_04.wav"
-    ],
+    "sources": musicAsset("music/gameplay/fail"),
     "volume": 0.75,
     "cooldownMs": 500,
     "maxConcurrent": 1,

@@ -4,7 +4,7 @@ import { AUDIO_PACKS, AUDIO_SETTINGS, MUSIC_CONFIG, SFX_CONFIG } from "./audio.c
 import { AudioAssetStatus, AudioCue, AudioCueConfig, AudioDebugCounters, AudioDebugEvent, AudioPackConfig, AudioSettings, MusicCue, SfxRuntimeTuning } from "./audio.models";
 
 const STORAGE_KEY = "gearithm.audio.settings.v1";
-const defaults: AudioSettings = { masterVolume: 1, musicVolume: AUDIO_SETTINGS.music.defaultVolume, sfxVolume: AUDIO_SETTINGS.sfx.defaultVolume, masterMuted: false, musicMuted: false, sfxMuted: false, audioPack: "classic" };
+const defaults: AudioSettings = { masterVolume: 1, musicVolume: AUDIO_SETTINGS.music.defaultVolume, sfxVolume: AUDIO_SETTINGS.sfx.defaultVolume, masterMuted: false, musicMuted: false, sfxMuted: false, audioPack: "dark-classic" };
 const clamp = (value: number) => Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
 type ActiveSfx = { stop(): void; setVolume(value: number): void };
 
@@ -26,6 +26,8 @@ export class AudioService {
   private readonly musicFadeFrames = new Map<HTMLAudioElement, number>();
   private sfxContext?: AudioContext;
   private preloadGeneration = 0;
+  private outcomePreloadGeneration = 0;
+  private debugPackPreviewActive = false;
   private musicWasPlayingBeforeBackground = false;
   private musicAwaitingUserGesture = false;
   private initialized = false;
@@ -71,6 +73,7 @@ export class AudioService {
     this.debug(`PLAY MUSIC ${cue}`, "MUSIC");
   }
   stopMusic(): void { if (!this.currentMusic) return; this.disposeMusicElement(this.currentMusic.element); this.currentMusic = undefined; this.currentMusicCue.set(null); }
+  currentMusicSource(): string | null { return this.currentMusic?.element.currentSrc || this.currentMusic?.element.querySelector('source')?.getAttribute('src') || null; }
   pauseMusic(): void { if (this.currentMusic && !this.currentMusic.element.paused) this.currentMusic.element.pause(); }
   resumeMusic(): void { if (this.currentMusic) this.tryPlayMusic(this.currentMusic.element, this.currentMusic.cue); }
   setMasterVolume(value: number): void { this.masterVolume.set(clamp(value)); this.persist(); this.refreshVolumes(); }
@@ -85,15 +88,21 @@ export class AudioService {
   restoreMusic(fadeMs = AUDIO_SETTINGS.ducking.fadeMs): void { this.musicDuckFactor = 1; if (this.currentMusic) this.fade(this.currentMusic.element, this.finalMusicVolume(MUSIC_CONFIG[this.currentMusic.cue]), fadeMs); }
   setTimeAttackIntensity(state: "NORMAL" | "WARNING" | "CRITICAL"): void { if (this.currentMusic?.cue === "game.timeAttack") this.currentMusic.element.playbackRate = state === "CRITICAL" ? 1.05 : state === "WARNING" ? 1.02 : 1; }
   resetSettings(): void { const music = this.currentMusic?.cue; const packChanged = this.activeAudioPack() !== defaults.audioPack; this.masterVolume.set(defaults.masterVolume); this.musicVolume.set(defaults.musicVolume); this.sfxVolume.set(defaults.sfxVolume); this.masterMuted.set(false); this.musicMuted.set(false); this.sfxMuted.set(false); this.activeAudioPack.set(defaults.audioPack); this.persist(); this.refreshVolumes(); if (packChanged && music) { this.stopMusic(); this.playMusic(music); } }
-  setAudioPack(packId: string): void { if (!AUDIO_PACKS.some((pack) => pack.id === packId) || packId === this.activeAudioPack()) return; const music = this.currentMusic?.cue; this.activeAudioPack.set(packId); this.persist(); if (music) { this.stopMusic(); this.playMusic(music); } }
+  setAudioPack(packId: string): void { if (!AUDIO_PACKS.some((pack) => pack.id === packId) || packId === this.activeAudioPack()) return; const music = this.currentMusic?.cue; this.activeAudioPack.set(packId); this.persist(); if (music) { this.stopMusic(); this.playMusic(music); } if (this.initialized) void this.preloadOutcomeSfx(); }
+  /** Progress owns the selected pack; a debug preview may temporarily override playback. */
+  setSelectedAudioPack(packId: string): void { if (!this.debugPackPreviewActive) this.setAudioPack(packId); }
+  previewAudioPack(packId: string): void { if (!AUDIO_PACKS.some((pack) => pack.id === packId)) return; this.debugPackPreviewActive = true; this.setAudioPack(packId); }
+  endAudioPackPreview(selectedPackId: string): void { if (!this.debugPackPreviewActive) return; this.debugPackPreviewActive = false; this.setAudioPack(selectedPackId); }
   stopAllSfx(): void { for (const elements of this.activeSfx.values()) for (const element of elements) element.stop(); this.activeSfx.clear(); }
   stopAllAudio(): void { this.stopAllSfx(); this.stopMusic(); }
   handleAppBackground(): void { this.onBackground(); } handleAppForeground(): void { this.onForeground(); }
   clearDebugStats(): void { this.debugCounters.set({}); this.debugEvents.set([]); }
   activeSounds(): Readonly<Record<string, number>> { return Object.fromEntries([...this.activeSfx].map(([cue, values]) => [cue, values.size])); }
-  /** Only music is theme-specific. SFX paths deliberately remain under assets/audio/sfx. */
+  /** Resolves pack-specific menu/gameplay music and outcome cues. */
   resolveActivePackSource(source: string): string { const pack = AUDIO_PACKS.find((item) => item.id === this.activeAudioPack()) ?? AUDIO_PACKS[0]; return source.replace(/^assets\/audio\/music(?=\/)/, `${pack.assetRoot}/music`); }
-  sfxConfig(cue: AudioCue): AudioCueConfig { return { ...SFX_CONFIG[cue], ...this.sfxRuntimeTunings()[cue] }; }
+  sfxConfig(cue: AudioCue): AudioCueConfig {
+    return { ...SFX_CONFIG[cue], ...this.sfxRuntimeTunings()[cue] };
+  }
   setSfxRuntimeTuning(cue: AudioCue, tuning: SfxRuntimeTuning): void {
     const normalized: SfxRuntimeTuning = {};
     if ("volume" in tuning && tuning.volume !== undefined) normalized.volume = clamp(tuning.volume);
@@ -105,7 +114,7 @@ export class AudioService {
     this.refreshVolumes();
   }
   resetSfxRuntimeTunings(): void { this.sfxRuntimeTunings.set({}); this.refreshVolumes(); }
-  calibratedSfxCatalog(): Readonly<Record<AudioCue, AudioCueConfig>> { return Object.fromEntries((Object.keys(SFX_CONFIG) as AudioCue[]).map((cue) => [cue, this.sfxConfig(cue)])) as Readonly<Record<AudioCue, AudioCueConfig>>; }
+  calibratedSfxCatalog(): Readonly<Record<AudioCue, AudioCueConfig>> { return Object.fromEntries((Object.keys(SFX_CONFIG) as AudioCue[]).map((cue) => [cue, { ...SFX_CONFIG[cue], ...this.sfxRuntimeTunings()[cue] }])) as Readonly<Record<AudioCue, AudioCueConfig>>; }
 
   private async preloadSharedSfx(): Promise<void> {
     const generation = ++this.preloadGeneration;
@@ -117,6 +126,18 @@ export class AudioService {
       const buffers = await Promise.all(groups.map((sources) => this.loadFirstDecodableBuffer(sources.map((source) => this.resolveActivePackSource(source)))));
       if (generation !== this.preloadGeneration) return;
       if (buffers.some(Boolean)) this.setAssetStatus(cue, "LOADED");
+      else { this.setAssetStatus(cue, "MISSING"); this.warn(`Unable to preload audio cue: ${cue}`); }
+    }));
+  }
+  private async preloadOutcomeSfx(): Promise<void> {
+    const generation = ++this.outcomePreloadGeneration;
+    if (!this.getSfxContext()) return;
+    const cues = ["game.win", "game.perfect", "game.fail"] as const;
+    await Promise.all(cues.map(async (cue) => {
+      this.setAssetStatus(cue, "LOADING");
+      const buffer = await this.loadFirstDecodableBuffer(this.sfxConfig(cue).sources.map((source) => this.resolveActivePackSource(source)));
+      if (generation !== this.outcomePreloadGeneration) return;
+      if (buffer) this.setAssetStatus(cue, "LOADED");
       else { this.setAssetStatus(cue, "MISSING"); this.warn(`Unable to preload audio cue: ${cue}`); }
     }));
   }

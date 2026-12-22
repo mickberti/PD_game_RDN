@@ -332,7 +332,7 @@ export class GameplayPageComponent implements AfterViewInit {
     if (!newSession && this.scene) this.updateSceneModel();
     this.resumeTimeAttackAfterView();
     this.resizeGame();
-    if (!this.loadingPuzzle()) this.playModeMusic();
+    this.playModeMusic();
     const outcome = this.outcome();
     if (outcome && !this.outcomeCue) this.playOutcomeAudio(outcome, outcome === "win" && getPuzzleStars(this.puzzle.level(), this.puzzle.state()) === 3);
   }

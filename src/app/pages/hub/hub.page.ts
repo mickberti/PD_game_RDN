@@ -24,6 +24,7 @@ import { PuzzleDifficulty } from "../../core/game/phaser/puzzle.types";
 import { FreeEffectSelections } from "../../core/models/gameplay-session.model";
 import { AudioService } from "../../core/audio/audio.service";
 import { LanguageService } from "../../core/services/app/i18n/language.service";
+import { findProgressDifferences } from "./progress-differences";
 
 const ACTIVE_GAME_MODE_IDS = new Set(["adventure", "time-attack", "free", "ranked"]);
 
@@ -54,6 +55,9 @@ interface LevelPickerItem {
           <div class="hub-connection-message" role="alert">
             <p>{{ i18n.t('progressConflict') }}</p>
             <button type="button" class="hub-recovery-button" (click)="openRecoveryConfirmation()">{{ i18n.t('compareProgress') }}</button>
+            @if (isAdmin()) {
+              <button type="button" class="hub-recovery-button" (click)="openAdminDifferences()">{{ i18n.t('adminProgressDifferences') }}</button>
+            }
           </div>
         } @else if (connectionMessage()) {
           <p class="hub-connection-message" role="alert">{{ i18n.t(connectionMessage()!) }}</p>
@@ -77,6 +81,26 @@ interface LevelPickerItem {
                 <p>{{ i18n.t('confirmCloudProgress') }}</p>
               }
               @if (recoveryError()) { <p role="alert">{{ i18n.t(recoveryError()!) }}</p> }
+              @if (isAdmin() && showAdminDifferences() && cloudProgressPreview()) {
+                <section class="hub-progress-differences" [attr.aria-label]="i18n.t('adminProgressDifferences')">
+                  <h3>{{ i18n.t('adminProgressDifferences') }} ({{ progressDifferences().length }})</h3>
+                  @if (progressDifferences().length === 0) {
+                    <p>{{ i18n.t('noProgressDifferences') }}</p>
+                  } @else {
+                    <div class="hub-progress-differences__list">
+                      @for (difference of progressDifferences(); track difference.path) {
+                        <div class="hub-progress-differences__item">
+                          <strong>{{ difference.path }}</strong>
+                          <div class="hub-progress-differences__values">
+                            <div class="hub-progress-differences__local"><span>{{ i18n.t('onDevice') }}</span><code>{{ formatDifferenceValue(difference.localValue) }}</code></div>
+                            <div><span>{{ i18n.t('inCloud') }}</span><code>{{ formatDifferenceValue(difference.cloudValue) }}</code></div>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  }
+                </section>
+              }
               <div class="hub-recovery-actions">
                 <button type="button" [disabled]="recoveringConflict()" (click)="closeRecoveryConfirmation()">{{ i18n.t('cancel') }}</button>
                 @if (!cloudProgressPreview()) {
@@ -266,6 +290,12 @@ export class HubPage {
   readonly recoveryError = signal<string | null>(null);
   readonly cloudProgressPreview = signal<{ progress: GameProgress; exists: boolean } | null>(null);
   readonly recoveryChoice = signal<'cloud' | 'local' | null>(null);
+  readonly showAdminDifferences = signal(false);
+  readonly isAdmin = computed(() => this.state.user() !== null && this.state.player()?.role === 'admin');
+  readonly progressDifferences = computed(() => {
+    const preview = this.cloudProgressPreview();
+    return this.isAdmin() && preview ? findProgressDifferences(this.state.progress(), preview.progress) : [];
+  });
   private checkingConnection = false;
   constructor() { this.audio.playMusic("menu.main"); }
   /** Re-applies menu audio when Ionic restores this cached page after a game. */
@@ -412,10 +442,21 @@ export class HubPage {
   }
 
   async openRecoveryConfirmation(): Promise<void> {
+    this.showAdminDifferences.set(false);
     this.showRecoveryConfirmation.set(true);
     this.cloudProgressPreview.set(null);
     this.recoveryChoice.set(null);
     await this.refreshCloudProgressPreview();
+  }
+
+  async openAdminDifferences(): Promise<void> {
+    if (!this.isAdmin() || !this.state.hasProgressSyncConflict()) return;
+    await this.openRecoveryConfirmation();
+    this.showAdminDifferences.set(true);
+  }
+
+  formatDifferenceValue(value: unknown): string {
+    return value === undefined ? this.i18n.t('missingProgressValue') : JSON.stringify(value);
   }
 
   closeRecoveryConfirmation(): void {
@@ -423,6 +464,7 @@ export class HubPage {
     this.cloudProgressPreview.set(null);
     this.recoveryChoice.set(null);
     this.recoveryError.set(null);
+    this.showAdminDifferences.set(false);
   }
 
   async refreshCloudProgressPreview(): Promise<void> {

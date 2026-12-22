@@ -486,7 +486,7 @@ interface GuideMode {
         stroke-linejoin: round;
         filter: drop-shadow(0 1px 3px #000);
       }
-      .gear-arrow { stroke: #66f5a1; }
+      .gear-arrow { stroke: #66f5a1; stroke-dasharray: 14 9;}
       .ring-arrow, .queue-arrow { stroke: #f1cc6c; }
       .impulse-arrow { stroke: #d7f0ff; }
       .active-arrow { stroke: #104fc5; }

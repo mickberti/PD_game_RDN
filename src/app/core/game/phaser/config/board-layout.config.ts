@@ -86,10 +86,12 @@ export const getRdnQueuePreviewPlacementCalibration = (positions: number, visual
 
 export const RDN_QUEUE_PREVIEW_VISUAL = {
   iconTint: 0xe0e0e0,
-  firstAlpha: 0.78,
-  secondAlpha: 0.68,
-  firstLabelAlpha: 0.9,
-  secondLabelAlpha: 0.82,
+  firstAlpha: 1,
+  secondAlpha: 1,
+  firstLabelAlpha: 1,
+  secondLabelAlpha: 1,
+  diameterIncreasePx: 2,
+  fontSizeIncreasePx: 2,
   stageDelayMs: 55,
   fadeOutMs: 65,
   fadeInMs: 75,

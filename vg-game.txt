@@ -204,7 +204,8 @@ npx cap sync android
 creazione angular
 
 da Android studio (deve essere installato)
-npx cap open android
+
+
 Build → Build Bundle(s) / APK(s) → Build APK(s)   (build in alto a destra)
 
 

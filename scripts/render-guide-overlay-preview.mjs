@@ -24,7 +24,7 @@ const html = `<!doctype html><html lang="it"><meta charset="utf-8"><style>
   .annotated-media img { display: block; width: 100%; height: auto; }
   .media-arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .media-arrows > path { fill: none; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 3px #000); }
-  .gear-arrow { stroke: #66f5a1; } .impulse-arrow { stroke: #d7f0ff; }
+  .gear-arrow { stroke: #66f5a1; stroke-dasharray: 14 9;} .impulse-arrow { stroke: #d7f0ff; }
   .ring-arrow, .queue-arrow { stroke: #f1cc6c; }
   .active-arrow { stroke: #104fc5; } .next-arrow { stroke: #ffe47a; }
   .media-marker { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); width: 30px; height: 30px; display: grid; place-items: center; border: 2px solid #f1cc6c; border-radius: 50%; background: #10251fe8; color: #fff3cd; font-size: 16px; font-weight: 800; box-shadow: 0 0 0 4px #10251f99, 0 0 14px #f1cc6c; }

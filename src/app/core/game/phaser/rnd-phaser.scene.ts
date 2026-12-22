@@ -905,13 +905,14 @@ export class RdnPhaserScene extends Phaser.Scene {
     const radialY = current.y / distanceFromCenter;
     const localX = current.x - radialX * mainRadius * offset.inwardDistance - radialY * mainRadius * offset.tangentialDistance;
     const localY = current.y - radialY * mainRadius * offset.inwardDistance + radialX * mainRadius * offset.tangentialDistance;
-    const radius = mainRadius * offset.sizeScale;
+    const baseRadius = mainRadius * offset.sizeScale;
+    const radius = baseRadius + RDN_QUEUE_PREVIEW_VISUAL.diameterIncreasePx / 2.18;
     const icon = this.gearSpecialIcon(operator);
     const sphere = icon
       ? this.add.image(gearX + localX, gearY + localY, icon.texture, icon.frame).setDisplaySize(radius * 2.18, radius * 2.18)
       : this.gem(gearX + localX, gearY + localY, radius, index, visualSet, false, false, elementalAffinity);
     sphere.setDepth(previewIndex === 0 ? 3.2 : 3.1).setTint(RDN_QUEUE_PREVIEW_VISUAL.iconTint).setAlpha(previewIndex === 0 ? RDN_QUEUE_PREVIEW_VISUAL.firstAlpha : RDN_QUEUE_PREVIEW_VISUAL.secondAlpha);
-    const fontSize = Math.max(12, radius * 2.18 * .8);
+    const fontSize = Math.max(12, baseRadius * 2.18 * .8) + RDN_QUEUE_PREVIEW_VISUAL.fontSizeIncreasePx;
     const text = icon ? undefined : this.sphereLabel(gearX + localX, gearY + localY, formatOperator(operator), radius, 0xffffff, fontSize, .9).setDepth(previewIndex === 0 ? 3.4 : 3.3).setAlpha(previewIndex === 0 ? RDN_QUEUE_PREVIEW_VISUAL.firstLabelAlpha : RDN_QUEUE_PREVIEW_VISUAL.secondLabelAlpha);
     this.queuePreviewSlots.push({ sphere, text, localX, localY });
     this.queueAnimationSlots.push({ index, stage: previewIndex === 0 ? 1 : 2, sphere, text, localX, localY, radius, fontSize, reservedWidthRatio: .9, elementalAffinity, visualSet });

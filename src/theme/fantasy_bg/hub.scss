@@ -54,4 +54,19 @@
   cursor: pointer;
 }
 
+.hub-progress-differences { margin-top: 16px; padding: 12px; border: 1px solid #e0b959; border-radius: 10px; background: rgba(0, 0, 0, .25); }
+.hub-progress-differences h3 { margin: 0 0 10px; font-size: 1rem; }
+.hub-progress-differences__list { display: grid; gap: 8px; max-height: 240px; overflow-y: auto; }
+.hub-progress-differences__item { min-width: 0; padding: 8px; border: 1px solid rgba(224, 185, 89, .35); border-radius: 7px; }
+.hub-progress-differences__item > strong { overflow-wrap: anywhere; }
+.hub-progress-differences__values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.hub-progress-differences__values > div { display: grid; min-width: 0; gap: 3px; }
+.hub-progress-differences__values span { font-size: .75rem; }
+.hub-progress-differences__values code { overflow-wrap: anywhere; white-space: pre-wrap; }
+.hub-progress-differences__local { padding: 4px; border-radius: 4px; color: #fff3bd; background: rgba(224, 185, 89, .18); }
+
+@media (max-width: 420px) {
+  .hub-progress-differences__values { grid-template-columns: 1fr; }
+}
+
 

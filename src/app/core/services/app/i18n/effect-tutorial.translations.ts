@@ -73,10 +73,47 @@ const TUTORIAL_COPY: Record<Exclude<AppLanguage, "it">, Record<string, readonly 
   },
 };
 
+const TUTORIAL_VALUE_COPY: Record<Exclude<AppLanguage, "it">, Record<string, string>> = {
+  en: {
+    "GEM:SHIELD": "The number above the shield shows how much of each incoming value it can absorb. A consumable shield's number decreases after each hit.",
+    "GEM:WALL": "The number above the wall shows its remaining strength. It decreases by one whenever a hit wears the wall down.",
+    "GEM:AMPLIFIER": "The ×N above the effect shows how many times the incoming operation is multiplied.",
+    "GEM:ICE": "The number above the ice wall shows its remaining strength. It decreases when an ordinary hit wears the barrier down.",
+    "GEM:FIRE": "The number above the fire wall shows its remaining strength. It decreases when an ordinary hit wears the barrier down.",
+    "GEM:TIMER": "The number above the timer shows how many direct impulses remain to bring the gem to zero.",
+    "GEM:CORRUPTION": "The +N above the effect shows how much the gem's absolute value grows each time corruption activates.",
+    "AREA:BOMB": "The signed number above the bomb shows the value added to gems hit by the explosion.",
+    "AREA:ICE": "After activation, the number above the ice on each affected gem shows how many incoming flows it will still block.",
+  },
+  es: {
+    "GEM:SHIELD": "El número sobre el escudo indica cuánto puede absorber de cada valor entrante. Si el escudo se consume, el número disminuye después de cada golpe.",
+    "GEM:WALL": "El número sobre el muro indica su resistencia restante. Disminuye en uno cada vez que un golpe desgasta el muro.",
+    "GEM:AMPLIFIER": "El ×N sobre el efecto indica por cuánto se multiplica la operación entrante.",
+    "GEM:ICE": "El número sobre el muro de hielo indica su resistencia restante. Disminuye cuando un golpe normal desgasta la barrera.",
+    "GEM:FIRE": "El número sobre el muro de fuego indica su resistencia restante. Disminuye cuando un golpe normal desgasta la barrera.",
+    "GEM:TIMER": "El número sobre el temporizador indica cuántos impulsos directos quedan para llevar la gema a cero.",
+    "GEM:CORRUPTION": "El +N sobre el efecto indica cuánto aumenta el valor absoluto de la gema cada vez que se activa la corrupción.",
+    "AREA:BOMB": "El número con signo sobre la bomba indica el valor que se añade a las gemas alcanzadas por la explosión.",
+    "AREA:ICE": "Tras activarse, el número sobre el hielo de cada gema afectada indica cuántos flujos entrantes bloqueará todavía.",
+  },
+  fr: {
+    "GEM:SHIELD": "Le nombre au-dessus du bouclier indique quelle part de chaque valeur reçue il peut absorber. S'il s'use, ce nombre diminue après chaque coup.",
+    "GEM:WALL": "Le nombre au-dessus du mur indique sa résistance restante. Il diminue de un chaque fois qu'un coup use le mur.",
+    "GEM:AMPLIFIER": "Le ×N au-dessus de l'effet indique par combien l'opération reçue est multipliée.",
+    "GEM:ICE": "Le nombre au-dessus du mur de glace indique sa résistance restante. Il diminue lorsqu'un coup ordinaire use la barrière.",
+    "GEM:FIRE": "Le nombre au-dessus du mur de feu indique sa résistance restante. Il diminue lorsqu'un coup ordinaire use la barrière.",
+    "GEM:TIMER": "Le nombre au-dessus du minuteur indique combien d'impulsions directes il reste pour ramener la gemme à zéro.",
+    "GEM:CORRUPTION": "Le +N au-dessus de l'effet indique de combien la valeur absolue de la gemme augmente à chaque activation de la corruption.",
+    "AREA:BOMB": "Le nombre signé au-dessus de la bombe indique la valeur ajoutée aux gemmes touchées par l'explosion.",
+    "AREA:ICE": "Après activation, le nombre au-dessus de la glace de chaque gemme touchée indique combien de flux entrants elle bloquera encore.",
+  },
+};
+
 export function effectTutorialTranslation(language: AppLanguage, key: string): string | undefined {
   if (language === "it") return undefined;
-  const match = /^tutorial\.(.+)\.(title|summary|behavior|strategy)$/.exec(key);
+  const match = /^tutorial\.(.+)\.(title|summary|behavior|strategy|valueExplanation)$/.exec(key);
   if (!match) return undefined;
+  if (match[2] === "valueExplanation") return TUTORIAL_VALUE_COPY[language][match[1]];
   const copy = TUTORIAL_COPY[language][match[1]];
   if (!copy) return undefined;
   const field = { title: 0, summary: 1, behavior: 2, strategy: 3 }[match[2] as keyof TutorialCopy];
