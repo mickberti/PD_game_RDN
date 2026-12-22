@@ -1,6 +1,6 @@
 # Skill Codex di GEARITHM
 
-Le Skill sono in `.agents/skills/<nome>/SKILL.md`, formato supportato dalla skill-creator di Codex; il CLI locale rilevato è `codex-cli 0.162.0-alpha.17.2`. Il frontmatter `name`/`description` consente la selezione automatica quando il runtime indicizza le Skill di progetto. Per richiamarle esplicitamente, usare `$nome` nel prompt; se una sessione avviata prima della creazione non le vede, avviarne una nuova. Gli script richiedono Node 22.12.0 (`.nvmrc`); non contattano servizi né scrivono dati.
+Le Skill sono in `.agents/skills/<nome>/SKILL.md`, formato supportato dalla skill-creator di Codex; il CLI locale rilevato è `codex-cli 0.162.0-alpha.17.2`. Il frontmatter `name`/`description` consente la selezione automatica quando il runtime indicizza le Skill di progetto. Per richiamarle esplicitamente, usare `$nome` nel prompt; se una sessione avviata prima della creazione non le vede, avviarne una nuova. Gli script di audit elencati sotto richiedono Node 22.12.0 (`.nvmrc`); non contattano servizi né scrivono dati. Il flusso di distribuzione Android è descritto in [ANDROID_TESTER_DISTRIBUTION.md](release/ANDROID_TESTER_DISTRIBUTION.md).
 
 | Skill | Attivazione | Risultato |
 | --- | --- | --- |
@@ -8,7 +8,7 @@ Le Skill sono in `.agents/skills/<nome>/SKILL.md`, formato supportato dalla skil
 | `gearithm-effects-development` | Aggiunta o modifica effetti GEM/LINK/AREA | Tracciamento preset → motore → evento → Phaser |
 | `gearithm-state-review` | Angular/Ionic, Auth, Firestore, progressi, shop, economia, eventi | Revisione dei flussi di stato e dei limiti server |
 | `gearithm-assets-audit` | Sprite, atlas, texture, audio | Path e limiti dei frame, riferimenti audio |
-| `gearithm-android-release` | Capacitor, Gradle, APK/AAB o preparazione Play | Coerenza locale di identità/versione e gate device/release |
+| `gearithm-android-release` | Capacitor, Gradle, APK/AAB, distribuzione tester o preparazione Play | Coerenza locale di identità/versione, flusso tester e gate device/release |
 | `gearithm-production-audit` | Audit QUICK, FULL o RELEASE dell'intera candidata | Report per controlli stabili, piano d'azione e decisione GO/NO-GO |
 
 ## Richiamo ed esempi

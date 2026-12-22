@@ -64,7 +64,10 @@ describe('AudioService pack selection', () => {
 
   it('requests the correct music source on pack changes and menu to gameplay transitions', () => {
     const requestedSources: string[] = [];
-    spyOn(audio as any, 'createMusicAudio').and.callFake((config: AudioCueConfig, cue: MusicCue) => {
+    const musicFactory = audio as unknown as {
+      createMusicAudio(config: AudioCueConfig, cue: MusicCue): HTMLAudioElement;
+    };
+    spyOn(musicFactory, 'createMusicAudio').and.callFake((config: AudioCueConfig, cue: MusicCue) => {
       requestedSources.push(`${cue}: ${audio.resolveActivePackSource(config.sources[0])}`);
       const element = document.createElement('audio');
       spyOn(element, 'load').and.stub();

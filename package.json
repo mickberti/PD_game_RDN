@@ -7,6 +7,8 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "version:sync": "node scripts/sync-app-version.mjs",
+    "version:check": "node scripts/sync-app-version.mjs --check",
     "typecheck": "npm run typecheck:app && npm run typecheck:spec && npm run typecheck:config",
     "typecheck:app": "tsc --noEmit -p tsconfig.app.json",
     "typecheck:spec": "tsc --noEmit -p tsconfig.spec.json",

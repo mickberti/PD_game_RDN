@@ -101,3 +101,7 @@ Bozze statiche privacy e cancellazione, contatto pubblico scelto dal proprietari
 ### Aggiornamento SEC-02 — 15 dicembre 2026
 
 Il proprietario conferma che la procedura di cancellazione avviene correttamente. Si registra **PASS operativo riferito dal proprietario** per il flusso, senza attribuirgli una prova osservata dall'agente: mancano dettagli separati su Auth, sottocollezioni Firestore, cache locale, nuovo accesso e build usata. SEC-02 resta **MANUAL** per verifica ripetibile sulla candidata, backup Android e dichiarazioni Play/Data Safety. La decisione complessiva resta **NO-GO** per gli altri gate aperti.
+
+## Audit corrente
+
+L'[audit FULL del 22 dicembre 2026](PRODUCTION_AUDIT_2026-12-22.md) aggiorna tutti i gate per il motore v012 e i nuovi tutorial. I risultati precedenti in questo file sono storici. Decisione corrente: **NO-GO**.

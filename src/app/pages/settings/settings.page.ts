@@ -19,6 +19,7 @@ import { GameplaySessionService } from "../../core/services/gameplay/gameplay-se
 import { EffectTutorialService, TutorialResetEntry } from "../../core/services/gameplay/effect-tutorial.service";
 import { AudioService } from "../../core/audio/audio.service";
 import { GameTutorialWizardComponent } from "../../shared/components/game-tutorial-wizard.component";
+import { APP_VERSION } from "../../app-version";
 
 @Component({
   selector: "app-settings",
@@ -149,7 +150,7 @@ import { GameTutorialWizardComponent } from "../../shared/components/game-tutori
         </ui-panel>
       }
 	  <div class="settings-links">
-      <small>{{ t('version') }}: v1.0.20</small>
+      <small>{{ t('version') }}: v{{ appVersion }}</small>
       <small>ID: 460003500F73289</small>
 	  </div>
     </div>
@@ -177,6 +178,7 @@ import { GameTutorialWizardComponent } from "../../shared/components/game-tutori
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SettingsPage {
+  readonly appVersion = APP_VERSION;
   readonly language = inject(LanguageService);
   readonly nav = inject(AppNavigationService);
   readonly gameState = inject(GameStateService);

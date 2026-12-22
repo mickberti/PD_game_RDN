@@ -443,7 +443,6 @@ const recalculatedOuterValues = <T extends LevelDefinition>(candidate: T, result
  */
 const regenerateEffectAwareLevel = <T extends LevelDefinition>(level: T, configuration: LevelEffectConfiguration | undefined, reportDiagnostic?: DiagnosticReporter, complexityMode: "catalogue" | "free" = "catalogue"): T => {
   if (!configuration) return level;
-  const startedAt = performance.now();
   let calibrationAttempts = 0;
   const failureReasons = new Set<string>();
   const generationAttempts = generationAttemptsForLevel(level, level.variant === "persistent" ? "adventure" : "time-attack");

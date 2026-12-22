@@ -87,29 +87,33 @@ interface GuideMode {
               <img src="assets/tutorial/core-gameplay.jpg" [alt]="i18n.t('guideImageGameAlt')" loading="lazy" />
               <svg class="media-arrows" viewBox="0 0 669 1389" preserveAspectRatio="none" aria-hidden="true">
                 <defs>
-                  <marker id="gear-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#66f5a1" /></marker>
+                  <marker id="gear-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#7edbff" /></marker>
                   <marker id="impulse-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#d7f0ff" /></marker>
                   <marker id="active-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#104fc5" /></marker>
                   <marker id="next-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#ffe47a" /></marker>
                   <marker id="ring-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#f1cc6c" /></marker>
+                  <marker id="fixed-ring-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#f1cc6c" /></marker>
                   <marker id="queue-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#f1cc6c" /></marker>
                 </defs>
-                <path class="ring-arrow" d="M 518 584 L 551 584" marker-end="url(#ring-arrow)" />
+                <path class="ring-arrow" d="M 82 425 L 152 441" marker-end="url(#fixed-ring-arrow)" />
+                <path class="ring-arrow" d="M 488 584 L 571 584" marker-end="url(#ring-arrow)" />
                 <path class="gear-arrow" d="M 130 583 C 186 493 249 459 320 447" marker-end="url(#gear-arrow)" />
-                <path class="impulse-arrow" d="M 457 688 C 430 686 406 685 388 684" marker-end="url(#impulse-arrow)" />
-                <path class="active-arrow" d="M 338 758 C 338 755 380 840 420 954" marker-end="url(#active-arrow)" />
-                <path class="next-arrow" d="M 166 690 C 129 685 104 680 76 676" marker-end="url(#next-arrow)" />
-                <path class="queue-arrow" d="M 451 525 L 343 585" marker-end="url(#queue-arrow)" />
+                <path class="active-arrow" d="M 338 758 L 468 965" marker-end="url(#active-arrow)" />
+                <path class="impulse-arrow" d="M 457 688 L 357 688" marker-end="url(#impulse-arrow)" />
+                <path class="next-arrow" d="M 186 690 L 86 650" marker-end="url(#next-arrow)" />
+                <path class="queue-arrow" d="M 451 485 L 343 585" marker-end="url(#queue-arrow)" />
               </svg>
-              <span class="media-marker" style="--x: 74%; --y: 42%" aria-hidden="true">1</span>
-              <span class="media-marker" style="--x: 36%; --y: 39%" aria-hidden="true">2</span>
+              <span class="media-marker split-marker" style="--x: 9%; --y: 28%" aria-hidden="true">1a</span>
+              <span class="media-marker split-marker" style="--x: 72%; --y: 39%" aria-hidden="true">1b</span>
+              <span class="media-marker" style="--x: 33%; --y: 39%" aria-hidden="true">2</span>
               <span class="media-marker" style="--x: 55%; --y: 66%" aria-hidden="true">3</span>
-              <span class="media-marker" style="--x: 61%; --y: 46%" aria-hidden="true">4</span>
-              <span class="media-marker next-flow-marker" style="--x: 18%; --y: 53%" aria-hidden="true">5</span>
-              <span class="media-marker" style="--x: 74%; --y: 37%" aria-hidden="true">6</span>
+              <span class="media-marker" style="--x: 73%; --y: 50%" aria-hidden="true">4</span>
+              <span class="media-marker next-flow-marker" style="--x: 27%; --y: 53%" aria-hidden="true">5</span>
+              <span class="media-marker" style="--x: 66%; --y: 32%" aria-hidden="true">6</span>
             </div></div>
             <figcaption class="media-legend">
-              <span><b>1</b> {{ i18n.t('ring') }}</span>
+              <span><b>1a</b> {{ i18n.t('tutorialWizardFixedRingTitle') }}</span>
+              <span><b>1b</b> {{ i18n.t('tutorialWizardGoalGemsTitle') }}</span>
               <span><b>2</b> {{ i18n.t('gear') }}</span>
               <span><b>3</b> {{ i18n.t('currentFlow') }}</span>
               <span><b>4</b> {{ i18n.t('impulse') }}</span>
@@ -144,7 +148,8 @@ interface GuideMode {
           <figure class="guide-figure">
             <div class="media-crop media-crop--board"><div class="annotated-media">
               <img src="assets/tutorial/gem-effects.jpg" [alt]="i18n.t('guideImageGemAlt')" loading="lazy" />
-              <span class="media-marker" style="--x: 21%; --y: 42%" aria-hidden="true">1</span>
+              <svg class="media-arrows" viewBox="0 0 669 1389" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="gem-effect-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#f1cc6c" /></marker></defs><path class="ring-arrow" d="M 210 480 L 210 480 120 530" marker-end="url(#gem-effect-arrow)" /></svg>
+              <span class="media-marker" style="--x: 30%; --y: 32%" aria-hidden="true">1</span>
             </div></div>
             <figcaption class="media-legend">
               <span><b>1</b> {{ i18n.t('effectsOnGem') }}</span>
@@ -212,21 +217,57 @@ interface GuideMode {
               <img src="assets/tutorial/link-flow.jpg" [alt]="i18n.t('guideImageLinkAlt')" loading="lazy" />
               <svg class="media-arrows" viewBox="0 0 666 1354" preserveAspectRatio="none" aria-hidden="true">
                 <defs>
-                  <marker id="link-active-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#104fc5" /></marker>
-                  <marker id="link-next-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#ffe47a" /></marker>
+                  <marker id="link-flow-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#66f5a1" /></marker>
+                  <marker id="link-operation-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#f1cc6c" /></marker>
+                  <marker id="link-transfer-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#7edbff" /></marker>
                 </defs>
-                <path class="active-arrow" d="M 404 572 C 470 535 540 508 557 495" marker-end="url(#link-active-arrow)" />
-                <path class="active-arrow" d="M 593 554 C 604 643 597 705 580 776" marker-end="url(#link-active-arrow)" />
-                <path class="next-arrow" d="M 201 681 C 159 700 121 720 96 734" marker-end="url(#link-next-arrow)" />
+                <path class="gear-arrow" d="M 385 600 L 385 600 529 500" marker-end="url(#link-flow-arrow)" />
+                <path class="ring-arrow" d="M 488 430 C 523 454 548 481 560 498" marker-end="url(#link-operation-arrow)" />
+                <path class="link-transfer-arrow" d="M 631 555 C 643 627 660 653 627 762" marker-end="url(#link-transfer-arrow)" />
+                <path class="ring-arrow" d="M 470 690 L 525 675 572 666" marker-end="url(#link-operation-arrow)" />
+                <path class="ring-arrow" d="M 470 850 C 500 835 530 819 550 810" marker-end="url(#link-operation-arrow)" />
               </svg>
-              <span class="media-marker" style="--x: 65%; --y: 36%" aria-hidden="true">1</span>
-              <span class="media-marker" style="--x: 82%; --y: 49%" aria-hidden="true">2</span>
-              <span class="media-marker next-flow-marker" style="--x: 21%; --y: 49%" aria-hidden="true">3</span>
+              <span class="media-marker" style="--x: 62%; --y: 38%" aria-hidden="true">1</span>
+              <span class="media-marker" style="--x: 72%; --y: 30%" aria-hidden="true">2</span>
+              <span class="media-marker" style="--x: 92%; --y: 42%" aria-hidden="true">3</span>
+              <span class="media-marker" style="--x: 70%; --y: 51%" aria-hidden="true">4</span>
+              <span class="media-marker" style="--x: 70%; --y: 63%" aria-hidden="true">5</span>
             </div></div>
             <figcaption class="media-legend">
-              <span><b>1</b> {{ i18n.t('linkEffects') }}</span>
-              <span><b>2</b> {{ i18n.t('currentFlow') }}</span>
-              <span><b>3</b> {{ i18n.t('nextFlow') }}</span>
+              <span><b>1</b> {{ i18n.t('tutorialLinkFlowTitle') }}</span>
+              <span><b>2</b> {{ i18n.t('tutorialLinkFirstTitle') }}</span>
+              <span><b>3</b> {{ i18n.t('tutorialLinkTransferTitle') }}</span>
+              <span><b>4</b> {{ i18n.t('tutorialLinkIconTitle') }}</span>
+              <span><b>5</b> {{ i18n.t('tutorialLinkTargetTitle') }}</span>
+            </figcaption>
+          </figure>
+          <figure class="guide-figure">
+            <div class="media-crop media-crop--chain"><div class="annotated-media">
+              <img src="assets/tutorial/partita_link_chain.png" [alt]="i18n.t('tutorialImageExample')" loading="lazy" />
+              <svg class="media-arrows" viewBox="0 0 461 757" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <marker id="chain-flow-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#66f5a1" /></marker>
+                  <marker id="chain-operation-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#f1cc6c" /></marker>
+                  <marker id="chain-transfer-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#7edbff" /></marker>
+                </defs>
+                <path class="gear-arrow" d="M 225 348 L 225 219" marker-end="url(#chain-flow-arrow)" />
+                <path class="ring-arrow" d="M 116 205 C 150 190 181 182 194 182" marker-end="url(#chain-operation-arrow)" />
+                <path class="chain-arrow" d="M 268 195 C 346 206 392 278 413 347" marker-end="url(#chain-transfer-arrow)" />
+                <path class="ring-arrow" d="M 285 334 C 308 315 328 286 337 277" marker-end="url(#chain-operation-arrow)" />
+                <path class="ring-arrow" d="M 309 462 C 356 449 395 416 411 400" marker-end="url(#chain-operation-arrow)" />
+              </svg>
+              <span class="media-marker" style="--x: 41%; --y: 46%" aria-hidden="true">1</span>
+              <span class="media-marker" style="--x: 25%; --y: 27%" aria-hidden="true">2</span>
+              <span class="media-marker" style="--x: 62%; --y: 26%" aria-hidden="true">3</span>
+              <span class="media-marker" style="--x: 61%; --y: 44%" aria-hidden="true">4</span>
+              <span class="media-marker" style="--x: 63%; --y: 61%" aria-hidden="true">5</span>
+            </div></div>
+            <figcaption class="media-legend">
+              <span><b>1</b> {{ i18n.t('tutorialLinkFlowTitle') }}</span>
+              <span><b>2</b> {{ i18n.t('tutorialChainOriginTitle') }}</span>
+              <span><b>3</b> {{ i18n.t('tutorialChainUnlockTitle') }}</span>
+              <span><b>4</b> {{ i18n.t('tutorialChainIconTitle') }}</span>
+              <span><b>5</b> {{ i18n.t('tutorialChainTargetTitle') }}</span>
             </figcaption>
           </figure>
         </section>
@@ -255,10 +296,32 @@ interface GuideMode {
           <figure class="guide-figure">
             <div class="media-crop media-crop--area"><div class="annotated-media">
               <img src="assets/tutorial/area-effect.png" [alt]="i18n.t('tutorialImageExample')" loading="lazy" />
-              <svg class="media-arrows" viewBox="0 0 646 1080" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="area-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#f1cc6c" /></marker></defs><path class="ring-arrow" d="M 462 478 C 491 498 516 518 538 540" marker-end="url(#area-arrow)" /></svg>
-              <span class="media-marker" style="--x: 72%; --y: 44%" aria-hidden="true">1</span>
+              <svg class="media-arrows" viewBox="0 0 646 1080" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <marker id="area-flow-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#66f5a1" /></marker>
+                  <marker id="area-point-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#f1cc6c" /></marker>
+                  <marker id="area-target-arrow" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M 0 0 L 4 2 L 0 4 Z" fill="#7edbff" /></marker>
+                </defs>
+                <path class="gear-arrow" d="M 350 700 C 400 733 460 777 510 802" marker-end="url(#area-flow-arrow)" />
+                <path class="ring-arrow" d="M 527 692 C 548 720 556 747 558 774" marker-end="url(#area-point-arrow)" />
+                <path class="ring-arrow" d="M 560 990 L 560 990 590 873" marker-end="url(#area-point-arrow)" />
+                <path class="area-transfer-arrow" d="M 585 783 C 619 716 620 628 582 587" marker-end="url(#area-target-arrow)" />
+                <path class="area-transfer-arrow" d="M 538 868 C 482 933 416 967 358 970" marker-end="url(#area-target-arrow)" />
+                <path class="ring-arrow" d="M 449 519 C 476 525 492 539 511 550" marker-end="url(#area-point-arrow)" />
+                <path class="ring-arrow" d="M 232 914 C 246 931 262 947 278 956" marker-end="url(#area-point-arrow)" />
+              </svg>
+              <span class="media-marker" style="--x: 58%; --y: 66%" aria-hidden="true">1</span>
+              <span class="media-marker" style="--x: 81%; --y: 64%" aria-hidden="true">2</span>
+              <span class="media-marker" style="--x: 94%; --y: 91%" aria-hidden="true">3</span>
+              <span class="media-marker" style="--x: 69%; --y: 48%" aria-hidden="true">5</span>
+              <span class="media-marker" style="--x: 36%; --y: 85%" aria-hidden="true">5</span>
             </div></div>
-            <figcaption class="media-legend"><span><b>1</b> {{ i18n.t('areaEffects') }}</span></figcaption>
+            <figcaption class="media-legend">
+              <span><b>1</b> {{ i18n.t('tutorialAreaFlowTitle') }}</span>
+              <span><b>2</b> {{ i18n.t('tutorialAreaZeroTitle') }}</span>
+              <span><b>3</b> {{ i18n.t('tutorialAreaPositionTitle') }}</span>
+              <span><b>5</b> {{ i18n.t('tutorialAreaTargetsTitle') }}</span>
+            </figcaption>
           </figure>
         </section>
 
@@ -464,7 +527,8 @@ interface GuideMode {
       .media-crop { position: relative; width: min(100%, 390px); margin: 0 auto; border: 1px solid #778b6f; border-radius: 12px; overflow: hidden; background: #0d1612; }
       .media-crop--board { aspect-ratio: 669 / 740; --crop-top: -40.54%; --source-ratio: 669 / 1389; }
       .media-crop--actions { aspect-ratio: 669 / 999; --crop-top: -39.04%; --source-ratio: 669 / 1389; }
-      .media-crop--link { aspect-ratio: 666 / 730; --crop-top: -41.10%; --source-ratio: 666 / 1354; }
+      .media-crop--link { aspect-ratio: 666 / 730; --crop-top: -35%; --source-ratio: 666 / 1354; }
+      .media-crop--chain { aspect-ratio: 461 / 505; --crop-top: -22.77%; --source-ratio: 461 / 757; }
       .media-crop--area { aspect-ratio: 646 / 790; --crop-top: -36.71%; --source-ratio: 646 / 1080; }
       .media-crop .annotated-media { position: absolute; top: var(--crop-top); left: 0; width: 100%; aspect-ratio: var(--source-ratio); margin: 0; border: 0; border-radius: 0; overflow: visible; }
       .annotated-media img {
@@ -486,7 +550,7 @@ interface GuideMode {
         stroke-linejoin: round;
         filter: drop-shadow(0 1px 3px #000);
       }
-      .gear-arrow { stroke: #66f5a1; stroke-dasharray: 14 9;}
+      .gear-arrow, .link-transfer-arrow, .chain-arrow, .area-transfer-arrow { stroke: #7edbff; stroke-dasharray: 14 9; }
       .ring-arrow, .queue-arrow { stroke: #f1cc6c; }
       .impulse-arrow { stroke: #d7f0ff; }
       .active-arrow { stroke: #104fc5; }
@@ -508,6 +572,7 @@ interface GuideMode {
         font-weight: 800;
         box-shadow: 0 0 0 4px #10251f99, 0 0 14px #f1cc6c;
       }
+      .split-marker { font-size: 12px; }
       .next-flow-marker {
         border-color: #ffe47a;
         color: #ffe47a;

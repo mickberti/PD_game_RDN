@@ -57,7 +57,7 @@ clip-path: polygon(0 0, 100% 0%, 100% 100%, 50% 79%, 0 100%);
 	position: absolute;
 	  color: white;
 	  right: 60px;
-	  top: 63px;
+	  top: 60px;
 }
 .resources-wrapper .pill-sm{
 	min-width: 90px;
@@ -71,4 +71,36 @@ clip-path: polygon(0 0, 100% 0%, 100% 100%, 50% 79%, 0 100%);
 	align-items: center;
 	gap: 6px;
 	width: 100%;
+}
+
+/* The lower plaque in the header sprite scales with the header width. */
+.hub-header {
+	container-type: inline-size;
+}
+
+.hub-header .resources-wrapper {
+	right: auto;
+	left: 58.7%;
+	top: calc(50% + 6.3cqw);
+	width: 51%;
+	transform: translate(-50%, -50%);
+}
+
+.hub-header .resources {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	justify-items: center;
+}
+
+.hub-header .pill-sm {
+	box-sizing: border-box;
+	justify-content: center;
+	width: 100%;
+	min-width: 0;
+}
+
+.hub-header .pill-frame-sm {
+	flex: 0 0 22px;
+	width: 22px;
+	height: 22px;
 }

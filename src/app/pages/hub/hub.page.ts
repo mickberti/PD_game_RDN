@@ -45,7 +45,7 @@ interface LevelPickerItem {
   template: `
     <ion-header>
       <ion-toolbar>
-        <ui-header [title]="i18n.t('gameModes')" backPath="/hub"></ui-header>
+        <ui-header [title]="i18n.t('gameModes')" backPath="/hub" styleClass="hub-header"></ui-header>
       </ion-toolbar>
     </ion-header>
 
